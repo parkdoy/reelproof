@@ -1,0 +1,28 @@
+[
+  {
+    "id": "SAMPLE-01",
+    "version": "1",
+    "statement": "SAMPLE rule for demonstrations: commercial use needs a creation record. The company does not exist.",
+    "source_url": "https://reelproof-bwcgv.sprites.app/sample/terms",
+    "source_revised_at": null,
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "generation_record_required": {
+        "status": "evidence_missing",
+        "message": {
+          "ko": "SAMPLE 규칙: 이 곡을 만든 기록이 없습니다.",
+          "en": "SAMPLE rule: there is no record of when this song was made."
+        },
+        "next_actions": ["attach_generation_record", "replace_asset"]
+      },
+      "documents_match": {
+        "status": "evidence_present",
+        "message": {
+          "ko": "SAMPLE 규칙: 이 곡을 만든 기록이 있습니다.",
+          "en": "SAMPLE rule: there is a record of when this song was made."
+        },
+        "next_actions": []
+      }
+    }
+  }
+]

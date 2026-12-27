@@ -128,15 +128,19 @@ function elevenlabs(asset: Asset, evidence: Evidence[], region: ProjectInput["re
   return [...music, ...plan()];
 }
 
-function runway(asset: Asset, evidence: Evidence[]): Finding[] {
-  const recorded = evidence.some(
+function hasGenerationRecord(asset: Asset, evidence: Evidence[]): boolean {
+  return evidence.some(
     (item) =>
       item.type === "generation_record" &&
       item.level === "document" &&
       item.asset_id === asset.id &&
       item.tool !== null &&
-      normalizeTool(item.tool) === "runway",
+      normalizeTool(item.tool) === normalizeTool(asset.tool),
   );
+}
+
+function runway(asset: Asset, evidence: Evidence[]): Finding[] {
+  const recorded = hasGenerationRecord(asset, evidence);
   return [recorded ? finding(asset.id, "RUNWAY-01", "documents_match") : finding(asset.id, "RUNWAY-02", "generation_record_required")];
 }
 
@@ -149,6 +153,9 @@ export function checkLicence(asset: Asset, evidence: Evidence[], region: Project
       return elevenlabs(asset, evidence, region);
     case "runway":
       return runway(asset, evidence);
+    // A made-up tool, so a change of terms can be shown without inventing one for a real company.
+    case "samplemusic":
+      return [finding(asset.id, "SAMPLE-01", hasGenerationRecord(asset, evidence) ? "documents_match" : "generation_record_required")];
     default:
       return null;
   }

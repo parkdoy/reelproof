@@ -170,6 +170,8 @@ Box·Deepgram 제한은 생태계 페이지의 요약으로 확인했습니다. 
 
 **MCP 도구:** `create_project`, `add_asset`, `add_evidence`, `run_check`, `get_result`, `request_package`, `list_rules`
 
+MCP 주소는 `/mcp`(Streamable HTTP)입니다. 프로젝트 토큰을 도구 인자로 받고, 승인 링크의 토큰은 거절합니다. 3 MiB보다 큰 자료와 영상은 도구가 돌려주는 업로드 주소로 보냅니다. 구성 요소와 자료의 수정·삭제는 REST에만 있습니다. API 설명은 `/openapi.json`, 에이전트 안내는 `/llms.txt`에 있습니다.
+
 검수 응답 예시:
 
 ```json

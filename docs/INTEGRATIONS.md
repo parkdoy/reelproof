@@ -141,3 +141,25 @@ Sprite 안에서 `sprite-env keep-awake --for 15m`. 한 번에 최대 1시간이
 - 도구 이름을 놓치는 일이 있어 지시문을 바꿨습니다. 같은 영수증 15번 중 놓친 횟수는 이전 2번, 이후 0번입니다. 표본이 작아 개선을 확정할 수는 없습니다.
 - 첫 재검수에서 모델이 YouTube 규칙을 Suno에 문의하라고 했습니다. 규칙의 주인을 알려 준 뒤에도 8번 중 2번 같은 일이 있어, 플랫폼 규칙일 때는 도구 이름을 모델에 보내지 않습니다. 이미 아는 사실을 묻지 않게 지시문도 고친 뒤 8번 모두 YouTube에 관한 맞는 질문이 나왔습니다.
 - 서명 키는 데이터 폴더의 `signing-key.pem`(권한 0600)에만 있습니다. **이 파일을 잃으면 새 키가 만들어져, 이전 ZIP은 새 공개 키로 검증되지 않습니다.**
+
+## MCP와 약관 감시 시험 (2026-12-27)
+
+- 공식 SDK v2(`@modelcontextprotocol/server` 2.6.0, 규격 2026-07-28)를 씁니다. 2025년 규격 클라이언트도 연결됩니다. 출처: [HTTP 서버 안내](https://ts.sdk.modelcontextprotocol.io/v2/serving/http.md)
+- `scripts/e2e-mcp.mjs`: Sprite 안에서 공식 MCP 클라이언트가 실제 서버와 모델로 프로젝트 생성, 자료 추가, 검수, 패키지 요청까지 했습니다. 사람 몫인 확인과 승인은 시험 코드가 REST로 대신했습니다. 외부에서 공개 주소로 연결하는 시험은 공개 뒤에 합니다.
+- 같은 시험에서 SAMPLE 약관을 바꾸자 이전 결과가 `needs_review`로, 발급된 패키지가 오래된 것으로 표시됐습니다.
+- 공식 페이지 6곳을 Sprite에서 읽었습니다. TikTok은 빈 본문이라 `manual`입니다.
+- Automation `check-terms`가 매일 03:00 UTC(한국 정오)에 `scripts/check-terms.sh`를 실행합니다. 수동 실행 1회 성공(exit 0). 예약 시각의 자동 실행은 아직 확인하지 못했습니다.
+
+```powershell
+fly sprites automations get -o ORG -s reelproof check-terms
+fly sprites automations run -o ORG -s reelproof check-terms
+fly sprites automations pause -o ORG -s reelproof check-terms
+```
+
+데모용 변경과 복원 (Sprite 안, bash):
+
+```bash
+cd /home/sprite/reelproof
+DATA_DIR=/home/sprite/reelproof-data node dist/monitor-cli.js --sample change
+DATA_DIR=/home/sprite/reelproof-data node dist/monitor-cli.js --sample restore
+```

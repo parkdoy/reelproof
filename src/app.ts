@@ -2,13 +2,18 @@ import { createReadStream } from "node:fs";
 import type { Readable } from "node:stream";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { ZodError } from "zod";
+import { registerDocs } from "./docs.js";
 import { HttpError } from "./errors.js";
+import { registerMcp } from "./mcp.js";
+import { samplePage } from "./monitor.js";
 import { RULE_SET_VERSION, rules } from "./rules/catalog.js";
 import { Service, type ServiceOptions } from "./service.js";
 import { registerPages } from "./web.js";
 
 export interface AppOptions extends ServiceOptions {
   logger?: boolean;
+  /** Lets a test compare the real routes with the documentation. */
+  onRoute?: (method: string, url: string) => void;
 }
 
 const PURGE_EVERY_MS = 60 * 60 * 1000;
@@ -18,6 +23,8 @@ type Params = { id: string; item: string };
 export function buildApp(options: AppOptions): FastifyInstance {
   const app = Fastify({ logger: options.logger ?? false });
   const service = new Service(options);
+  const { onRoute } = options;
+  if (onRoute) app.addHook("onRoute", (route) => [route.method].flat().forEach((method) => onRoute(method, route.url)));
 
   // Everything except JSON is handed over as a stream and never held in memory.
   app.addContentTypeParser("*", (_request, payload, done) => done(null, payload));
@@ -48,7 +55,7 @@ export function buildApp(options: AppOptions): FastifyInstance {
   };
 
   app.get("/health", async () => ({ status: "ok" }));
-  app.get("/v1/rules", async () => ({ rule_set_version: RULE_SET_VERSION, rules }));
+  app.get("/v1/rules", async () => ({ rule_set_version: RULE_SET_VERSION, rules, sources: service.sources() }));
 
   app.get("/v1/signing-key", async (_request, reply) => reply.type("application/x-pem-file").send(service.signer.publicKeyPem));
 
@@ -109,7 +116,12 @@ export function buildApp(options: AppOptions): FastifyInstance {
       .send(createReadStream(file.path));
   });
 
+  // A made-up company's terms, so a change can be shown without inventing one for a real company.
+  app.get("/sample/terms", async (_request, reply) => reply.type("text/html; charset=utf-8").header("cache-control", "no-store").send(samplePage(options.dataDir)));
+
   registerPages(app);
+  registerMcp(app, service, options.publicUrl);
+  registerDocs(app, options.publicUrl);
 
   let purge: NodeJS.Timeout | undefined;
   app.addHook("onReady", async () => {

@@ -125,6 +125,11 @@ const ko = {
   how: { fixed: "해결됨", asset_removed: "구성에서 뺌" },
   source: "공식 출처",
   checkedOn: "{date} 확인",
+  sourceChanged: "검수한 뒤에 공식 출처 페이지가 바뀌었어요. 다시 검수하세요.",
+  sourceStates: {
+    changed: "그 뒤로 페이지가 바뀌었어요.", check_failed: "최근에 페이지를 읽지 못해 바뀌었는지 몰라요.",
+    not_checked: "그 뒤로 바뀌었는지는 아직 확인하지 않았어요.", manual: "자동으로 읽을 수 없는 페이지라 직접 확인해야 해요.",
+  },
   licenceSkipped: "상업적으로 쓰지 않는 영상이라 도구 라이선스는 검수하지 않았어요.",
   actions: {
     attach_subscription_document: "구독 영수증 올리기", confirm_plan: "요금제 이름 확인하기", resolve_conflict: "서로 다른 자료 정리하기",
@@ -306,6 +311,11 @@ const en = {
   how: { fixed: "Resolved", asset_removed: "Part removed" },
   source: "Official source",
   checkedOn: "checked {date}",
+  sourceChanged: "An official source page changed after this check. Run it again.",
+  sourceStates: {
+    changed: "The page has changed since.", check_failed: "The page could not be read lately, so we do not know if it changed.",
+    not_checked: "We have not checked for changes since.", manual: "This page cannot be read automatically. Check it yourself.",
+  },
   licenceSkipped: "This video is not commercial, so tool licences were not checked.",
   actions: {
     attach_subscription_document: "Add a subscription receipt", confirm_plan: "Check the plan name", resolve_conflict: "Sort out files that disagree",

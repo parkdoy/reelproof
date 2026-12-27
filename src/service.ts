@@ -10,10 +10,11 @@ import { type CheckRow, type EvidenceRow, openDb, type PackageRow, type ProjectR
 import { HttpError } from "./errors.js";
 import { discard, EVIDENCE_LIMIT, ffprobe, MAX_SECONDS, type Probe, ProjectFiles, sniff, VIDEO_LIMIT } from "./files.js";
 import type { Model } from "./model.js";
+import { type SourceStatus, sourceStatuses } from "./monitor.js";
 import { buildPackage, type Manifest } from "./package.js";
 import { Queue, type QueueOptions } from "./queue.js";
 import { RULE_SET_VERSION } from "./rules/catalog.js";
-import { checkProject } from "./rules/check.js";
+import { applyChangedSources, checkProject } from "./rules/check.js";
 import { compareChecks } from "./rules/compare.js";
 import { Asset, type CheckResult, Platform, ProjectInput } from "./rules/schema.js";
 import { openSigner, type Signer } from "./signing.js";
@@ -23,7 +24,7 @@ const LIMITS = { assets: 20, evidence: 30, checks: 50, packages: 20 };
 // Leaves room under Box's 50 MiB upload limit.
 const PACKAGE_EVIDENCE_LIMIT = 45 * 1024 * 1024;
 
-const ProjectSettings = z.strictObject({
+export const ProjectSettings = z.strictObject({
   title: z.string().trim().min(1).max(120),
   commercial: z.boolean(),
   platforms: z.array(Platform).max(2).refine((list) => new Set(list).size === list.length, "duplicate platform"),
@@ -31,22 +32,22 @@ const ProjectSettings = z.strictObject({
   locale: z.enum(["ko", "en"]).default("ko"),
 });
 
-const AssetBody = Asset.omit({ id: true }).extend({ tool: z.string().trim().min(1).max(60), plan: z.string().trim().min(1).max(60).nullable().default(null) });
+export const AssetBody = Asset.omit({ id: true }).extend({ tool: z.string().trim().min(1).max(60), plan: z.string().trim().min(1).max(60).nullable().default(null) });
 
-const EvidenceQuery = z.strictObject({
+export const EvidenceQuery = z.strictObject({
   type: z.enum(["subscription", "generation_record", "download_record", "youtube_ai_use", "tiktok_ai_label"]),
   asset_id: z.string().max(40).optional(),
 });
 
-const ConfirmBody = z.strictObject({
+export const ConfirmBody = z.strictObject({
   values: EvidenceValues,
   /** The zone the document's dates are shown in, if the person knows it. */
   utc_offset: z.string().regex(/^(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/).nullable().default(null),
 });
 
-const PackageBody = z.strictObject({ check_id: z.string() });
+export const PackageBody = z.strictObject({ check_id: z.string() });
 
-const ApproveBody = z.strictObject({
+export const ApproveBody = z.strictObject({
   evidence_ids: z.array(z.string()).max(LIMITS.evidence),
   /** Must be true to issue a package whose status is not evidence_present. */
   accept_open_items: z.boolean().default(false),
@@ -70,7 +71,7 @@ export interface ServiceOptions {
   queue?: QueueOptions;
 }
 
-/** Everything the REST API does. The MCP server will call the same methods. */
+/** Everything the REST API does. The MCP server calls the same methods. */
 export class Service {
   private readonly db: DatabaseSync;
   private readonly files: ProjectFiles;
@@ -168,7 +169,7 @@ export class Service {
       assets: this.assets(project.id),
       evidence: this.evidenceRows(project.id).map((row) => this.describeEvidence(row)),
       packages: this.packageRows(project.id).map((row) => this.describePackage(project, row)),
-      latest_check: latest ? { id: latest.id, status: (JSON.parse(latest.result_json) as CheckResult).status } : null,
+      latest_check: latest ? { id: latest.id, status: this.resultNow(latest).status } : null,
       expires_at: new Date(project.expires_at).toISOString(),
     };
   }
@@ -308,7 +309,7 @@ export class Service {
     const seq = (previous?.seq ?? 0) + 1;
     if (seq > LIMITS.checks) throw new HttpError(409, "too_many_checks", `A project can be checked ${LIMITS.checks} times.`);
 
-    const result = checkProject(this.ruleInput(project));
+    const result = checkProject(this.ruleInput(project), this.changedSources());
     const comparison = previous ? compareChecks(JSON.parse(previous.result_json), result, assets.map((asset) => asset.id)) : null;
     const id = newId("chk");
     const problems = openProblems(result).length > 0;
@@ -327,15 +328,22 @@ export class Service {
 
   getCheck(project: ProjectRow, checkId: string) {
     const row = this.checkRow(project.id, checkId);
+    const result = this.resultNow(row);
+    const urls = new Set(result.findings.map((item) => item.source_url));
+    const sources = this.sources().filter((source) => urls.has(source.url));
+    const current = this.isCurrent(project, row);
     return {
       id: row.id,
       number: row.seq,
-      ...(JSON.parse(row.result_json) as CheckResult),
-      comparison: row.comparison_json ? JSON.parse(row.comparison_json) : null,
+      ...result,
+      /** What the daily reading of each official page found. */
+      sources,
+      // The comparison was made before the page changed, so it no longer matches these findings.
+      comparison: row.comparison_json && (current || !sources.some((source) => source.state === "changed")) ? JSON.parse(row.comparison_json) : null,
       guidance_state: row.guidance_state,
       guidance: row.guidance_json ? JSON.parse(row.guidance_json) : null,
       /** False once an answer, a file or a rule has changed. */
-      current: this.isCurrent(project, row),
+      current,
       /** Files that did not count because nobody has confirmed their values yet. */
       unconfirmed_evidence: this.evidenceRows(project.id).filter((item) => item.state !== "confirmed").map((item) => item.id),
       created_at: new Date(row.created_at).toISOString(),
@@ -353,8 +361,27 @@ export class Service {
     });
   }
 
+  sources(): SourceStatus[] {
+    return sourceStatuses(this.db, this.now());
+  }
+
+  private changedSources(): string[] {
+    return this.sources().filter((source) => source.state === "changed").map((source) => source.url);
+  }
+
+  /** The stored result, marked if a page behind it has changed since. */
+  private resultNow(row: CheckRow): CheckResult {
+    return applyChangedSources(JSON.parse(row.result_json), this.changedSources());
+  }
+
+  /** Covers the answers, the confirmed evidence and any changed page that matters to this project. */
   private inputHash(project: ProjectRow): string {
-    return sha256(JSON.stringify(this.ruleInput(project)));
+    const input = this.ruleInput(project);
+    const changed = this.changedSources();
+    if (changed.length === 0) return sha256(JSON.stringify(input));
+    const used = new Set(checkProject(input).findings.map((item) => item.source_url));
+    const relevant = changed.filter((url) => used.has(url));
+    return sha256(JSON.stringify(relevant.length === 0 ? input : [input, relevant]));
   }
 
   private isCurrent(project: ProjectRow, check: CheckRow): boolean {

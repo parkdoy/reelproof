@@ -31,7 +31,7 @@ function unsupportedTool(assetId: string): Finding {
 }
 
 function markChanged(item: Finding, changed: ReadonlySet<string>): Finding {
-  if (item.source_url === null || !changed.has(item.source_url)) return item;
+  if (item.source_url === null || !changed.has(item.source_url) || item.reason_code === "source_changed") return item;
   return {
     ...item,
     status: "needs_review",
@@ -43,6 +43,13 @@ function markChanged(item: Finding, changed: ReadonlySet<string>): Finding {
     next_actions: ["wait_for_rule_review"],
     superseded: { status: item.status, reason_code: item.reason_code },
   };
+}
+
+/** Marks a stored result after the fact, when a page behind it has changed since. */
+export function applyChangedSources(result: CheckResult, changedSources: readonly string[]): CheckResult {
+  const changed = new Set(changedSources);
+  const findings = result.findings.map((item) => markChanged(item, changed));
+  return { ...result, findings, status: worstStatus(findings) };
 }
 
 /**

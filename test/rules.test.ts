@@ -227,6 +227,14 @@ describe("Runway and unknown tools", () => {
   });
 });
 
+test("SAMPLE-01: the made-up tool used in demonstrations", () => {
+  const assets: AssetInput[] = [{ id: "m1", kind: "music", tool: "SAMPLE Music" }];
+  const record = doc({ type: "generation_record", asset_id: "m1", tool: "SAMPLE Music", generated_at: "2026-10-10" });
+  expect(codes(check({ assets, evidence: [] }))).toEqual(["SAMPLE-01/generation_record_required"]);
+  expect(codes(check({ assets, evidence: [{ ...record, tool: "Suno" }] }))).toEqual(["SAMPLE-01/generation_record_required"]);
+  expect(codes(check({ assets, evidence: [record] }))).toEqual(["SAMPLE-01/documents_match"]);
+});
+
 describe("YouTube", () => {
   const clip: AssetInput = { id: "c1", kind: "video", tool: "Runway", realistic: true, person_type: "none" };
   const proof = doc({ type: "youtube_ai_use" });

@@ -523,12 +523,16 @@ function subject(finding) {
   return asset ? partName(asset) : t().kinds[finding.asset_id.split("_")[0]];
 }
 
+/** Says so when the page behind a rule could not be watched, instead of implying it is unchanged. */
+const sourceNote = (url) => t().sourceStates[check.sources.find((source) => source.url === url)?.state];
+
 const findingItem = (finding, how) =>
   h("li", { class: how ? "resolved" : finding.status },
     h("p", { class: "state" }, h("span", { "aria-hidden": "true" }, how ? "● " : `${MARK[finding.status]} `), `${how ? t().how[how] : t().status[finding.status]}: ${subject(finding)}`),
     h("p", { class: how ? "was" : null }, finding.message[lang]),
     !how && finding.next_actions.length > 0 && h("div", { class: "row" }, finding.next_actions.map((name) => action(name, finding.asset_id))),
-    !how && finding.source_url && h("p", { class: "small quiet" }, h("a", { href: finding.source_url, target: "_blank", rel: "noreferrer" }, t().source), ` (${finding.rule_id}, ${fill(t().checkedOn, { date: finding.checked_at })})`));
+    !how && finding.source_url && h("p", { class: "small quiet" }, h("a", { href: finding.source_url, target: "_blank", rel: "noreferrer" }, t().source), ` (${finding.rule_id}, ${fill(t().checkedOn, { date: finding.checked_at })})`,
+      sourceNote(finding.source_url) && ` ${sourceNote(finding.source_url)}`));
 
 const findingGroup = (title, items) => items.length > 0 && h("section", { class: "group" }, h("h3", {}, title), h("ul", { class: "findings" }, items));
 
@@ -539,7 +543,7 @@ function resultsStep() {
   const changes = check.comparison;
   return [
     h("div", { class: `verdict ${check.status}` }, h("p", { class: "state" }, t().status[check.status]), h("h3", {}, t().headline[check.status])),
-    !check.current && h("div", { class: "note warn" }, h("p", {}, t().outdated), button(busy ?? t().runAgain, runCheck, { class: "button primary" })),
+    !check.current && h("div", { class: "note warn" }, h("p", {}, check.sources.some((source) => source.state === "changed") ? t().sourceChanged : t().outdated), button(busy ?? t().runAgain, runCheck, { class: "button primary" })),
     check.unconfirmed_evidence.length > 0 && h("p", { class: "note warn" }, fill(t().unconfirmed, { count: check.unconfirmed_evidence.length })),
     check.guidance_state === "pending" && h("p", { class: "first" }, t().guidanceWait),
     check.guidance && check.current && h("section", { class: "first" }, h("h3", {}, `${t().guidance}: ${subject(check.guidance)}`), h("p", {}, check.guidance.question),

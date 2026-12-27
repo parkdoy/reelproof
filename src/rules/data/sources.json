@@ -1,0 +1,86 @@
+[
+  {
+    "url": "https://suno.com/terms",
+    "name": "Suno terms",
+    "reviewed_at": "2026-12-27",
+    "text": {
+      "from": "Date of Last Revision",
+      "to": "© 20",
+      "sha256": "6253ada73a4843ef57fd27d7b0254c8a658bd4f35458583a5f9942be38ee27d0",
+      "length": 74202
+    }
+  },
+  {
+    "url": "https://help.suno.com/en/articles/2425729",
+    "name": "Suno help: rights after subscribing",
+    "reviewed_at": "2026-12-27",
+    "text": {
+      "from": "If I subscribe",
+      "to": "Cookie preferences",
+      "sha256": "8b4205fb53f6b4ef01a78982b9e187c8375e7520ad409cf3aac08545273b00ef",
+      "length": 794
+    }
+  },
+  {
+    "url": "https://elevenlabs.io/terms-of-use",
+    "name": "ElevenLabs terms (non-EEA)",
+    "reviewed_at": "2026-12-27",
+    "text": {
+      "from": "Last Updated:",
+      "to": "The all-in-one AI creative platform",
+      "sha256": "99fdfd65d7f2f6f508d9c7885ddb4ecc8f4ee48d4da48e91f1bb18c8604d6a06",
+      "length": 59384
+    }
+  },
+  {
+    "url": "https://elevenlabs.io/pricing",
+    "name": "ElevenLabs pricing",
+    "reviewed_at": "2026-12-27",
+    "text": {
+      "from": "Flexible pricing for your needs",
+      "to": "Prices exclude all taxes",
+      "sha256": "c41bc6bb7fa87148f31c6d298c823dcb977f5a6ec65276967cfc0eab3abdba04",
+      "length": 1922
+    }
+  },
+  {
+    "url": "https://runway.com/terms-of-use",
+    "name": "Runway terms",
+    "reviewed_at": "2026-12-27",
+    "text": {
+      "from": "Terms of Use Agreement Last",
+      "to": "© 20",
+      "sha256": "d25d0e1acc5fc9267d42833096ec90d4c186336b2c8f53eedfe006983b056836",
+      "length": 79999
+    }
+  },
+  {
+    "url": "https://support.google.com/youtube/answer/14328491",
+    "name": "YouTube help: disclosing GenAI content",
+    "reviewed_at": "2026-12-27",
+    "text": {
+      "from": "We encourage creators",
+      "to": "Was this helpful?",
+      "sha256": "b3d6ab3c9809cdfbf92fa3558ea2ca0135833a2fa119798a86ab256b8042df14",
+      "length": 5980
+    }
+  },
+  {
+    "url": "https://www.tiktok.com/support/faq_detail?id=7636670084747893268",
+    "name": "TikTok support: AI-generated content",
+    "reviewed_at": "2026-12-27",
+    "text": null
+  },
+  {
+    "url": "https://reelproof-bwcgv.sprites.app/sample/terms",
+    "name": "SAMPLE Music terms (not a real company)",
+    "sample": true,
+    "reviewed_at": "2026-12-27",
+    "text": {
+      "from": "SAMPLE Music terms of use",
+      "to": "End of SAMPLE terms",
+      "sha256": "5327b4405f2fc514aa966d2ae4f914d9c0b23a155db60cd3a13e9205c83edece",
+      "length": 160
+    }
+  }
+]

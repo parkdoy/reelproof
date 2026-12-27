@@ -72,6 +72,16 @@ CREATE TABLE IF NOT EXISTS jobs (
   not_before INTEGER NOT NULL DEFAULT 0,
   error TEXT
 ) STRICT;
+CREATE TABLE IF NOT EXISTS sources (
+  url TEXT PRIMARY KEY,
+  last_sha256 TEXT,
+  last_text TEXT,
+  last_read_at INTEGER,
+  last_checked_at INTEGER NOT NULL,
+  error TEXT,
+  reviewed_sha256 TEXT,
+  reviewed_text TEXT
+) STRICT;
 CREATE INDEX IF NOT EXISTS jobs_state ON jobs(state, id);
 CREATE INDEX IF NOT EXISTS evidence_project ON evidence(project_id);
 `;
