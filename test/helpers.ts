@@ -19,9 +19,16 @@ export class FakeModel implements Model {
   extract: Reply = () => blank;
   advise: Reply = () => ({ problem: 0, question: "언제 다운로드했나요?", suggestion: "다른 곡으로 바꿀 수 있어요.", action: "replace_asset" });
 
+  translate: Reply = (request) => {
+    const part = request.content[0]!;
+    const lines = JSON.parse(part.type === "input_text" ? part.text : "[]") as { index: number; text: string }[];
+    const to = /to (\w+)\.$/.exec(request.instructions)![1];
+    return { lines: lines.map(({ index, text }) => ({ index, text: `${to}: ${text}` })) };
+  };
+
   async json<T>(request: ModelRequest<T>): Promise<T> {
     this.calls.push(request as ModelRequest<unknown>);
-    const reply = await (request.name === "evidence" ? this.extract : this.advise)(request as ModelRequest<unknown>);
+    const reply = await (request.name === "evidence" ? this.extract : request.name === "captions" ? this.translate : this.advise)(request as ModelRequest<unknown>);
     const parsed = request.schema.safeParse(reply);
     if (!parsed.success) throw new ModelError("model_bad_output", true);
     return parsed.data;

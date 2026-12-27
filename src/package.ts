@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { EvidenceValues } from "./agent.js";
+import { type CaptionLanguage, type Track, trackFile, writeTrack } from "./captions.js";
 import type { EvidenceRow } from "./db.js";
 import { renderReport } from "./report.js";
 import type { Asset, CheckResult, Finding, Status } from "./rules/schema.js";
@@ -20,6 +21,8 @@ export interface Manifest {
   findings: Finding[];
   licence_not_checked: string[];
   evidence: { type: EvidenceRow["type"]; asset_id: string | null; level: "document"; values: EvidenceValues; sha256: string; file: string | null }[];
+  /** Captions made by a machine, if the person chose to include them. */
+  captions: { language: CaptionLanguage; machine_translated: boolean; files: string[] }[];
   /** Everything in the ZIP except this manifest and its signature. */
   files: { path: string; sha256: string; size: number }[];
 }
@@ -35,6 +38,7 @@ export interface PackageInput {
   result: CheckResult;
   /** Confirmed evidence. `data` is present only for files the person chose to include. */
   evidence: { row: EvidenceRow; data: Buffer | null }[];
+  captions: Track[] | null;
   approvedAt: Date;
 }
 
@@ -47,6 +51,11 @@ export function buildPackage(input: PackageInput, signer: Signer): Buffer {
       attached.push({ path: file, data });
     }
     return { type: row.type, asset_id: row.asset_id, level: "document" as const, values: JSON.parse(row.confirmed_json!), sha256: row.sha256, file };
+  });
+  const captions = (input.captions ?? []).map((track) => {
+    const files = (["srt", "vtt"] as const).map((format) => ({ path: `captions/${trackFile(track, format)}`, data: Buffer.from(writeTrack(track, format)) }));
+    attached.push(...files);
+    return { language: track.language, machine_translated: track.machine_translated, files: files.map((file) => file.path) };
   });
   const summary: Omit<Manifest, "files"> = {
     format: "reelproof-manifest/1",
@@ -62,6 +71,7 @@ export function buildPackage(input: PackageInput, signer: Signer): Buffer {
     findings: input.result.findings,
     licence_not_checked: input.result.licence_not_checked,
     evidence,
+    captions,
   };
   const files: ZipEntry[] = [{ path: "report.html", data: Buffer.from(renderReport(summary, signer.keyId)) }, ...attached];
   const manifest: Manifest = { ...summary, files: files.map(({ path, data }) => ({ path, sha256: sha256(data), size: data.length })) };

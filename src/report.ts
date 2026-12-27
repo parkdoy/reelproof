@@ -17,7 +17,7 @@ const TEXT = {
     type: { subscription: "구독 영수증", generation_record: "생성 기록", download_record: "다운로드 기록", youtube_ai_use: "YouTube AI 표시 화면", tiktok_ai_label: "TikTok AI 표시 화면" },
     field: { tool: "도구", plan: "요금제", period_start: "구독 시작", period_end: "구독 종료", generated_at: "만든 날", downloaded_at: "다운로드한 날", ai_label_on: "AI 표시 켜짐" },
     video: "영상 파일", project: "프로젝트", approved: "승인 시각", via: "승인 링크에서 확인됨", platforms: "게시할 곳", commercial: "상업적 사용", yes: "예", no: "아니요", none: "없음",
-    length: "길이", seconds: "초", results: "검수 결과", evidence: "근거 자료", attached: "첨부", notAttached: "첨부하지 않음", source: "출처", checked: "규칙 확인일", limits: "이 보고서가 말하지 않는 것",
+    length: "길이", seconds: "초", results: "검수 결과", evidence: "근거 자료", attached: "첨부", notAttached: "첨부하지 않음", captions: "자막", captionLanguage: { ko: "한국어", en: "영어", ja: "일본어" }, transcribed: "기계 받아쓰기", translated: "기계 번역", captionsNote: "기계가 만든 자막입니다. 내용이 정확한지는 확인하지 않았습니다.", source: "출처", checked: "규칙 확인일", limits: "이 보고서가 말하지 않는 것",
     notChecked: "비상업 프로젝트라 도구 라이선스는 검수하지 않았습니다.",
     limitList: [
       "이 보고서는 법률 자문이 아니며, 저작권 침해나 초상권 문제가 있는지 판단하지 않습니다.",
@@ -41,7 +41,7 @@ const TEXT = {
     type: { subscription: "Subscription receipt", generation_record: "Creation record", download_record: "Download record", youtube_ai_use: "YouTube AI use screen", tiktok_ai_label: "TikTok AI label screen" },
     field: { tool: "Tool", plan: "Plan", period_start: "Period start", period_end: "Period end", generated_at: "Created", downloaded_at: "Downloaded", ai_label_on: "AI label on" },
     video: "Video file", project: "Project", approved: "Approved at", via: "confirmed through the review link", platforms: "Publishing to", commercial: "Commercial use", yes: "Yes", no: "No", none: "None",
-    length: "Length", seconds: "s", results: "Check results", evidence: "Evidence", attached: "Attached", notAttached: "Not attached", source: "Source", checked: "Rule checked on", limits: "What this report does not say",
+    length: "Length", seconds: "s", results: "Check results", evidence: "Evidence", attached: "Attached", notAttached: "Not attached", captions: "Captions", captionLanguage: { ko: "Korean", en: "English", ja: "Japanese" }, transcribed: "machine transcription", translated: "machine translation", captionsNote: "A machine made these captions. They were not checked for accuracy.", source: "Source", checked: "Rule checked on", limits: "What this report does not say",
     notChecked: "This is a non-commercial project, so tool licences were not checked.",
     limitList: [
       "This report is not legal advice. It does not judge copyright infringement or likeness rights.",
@@ -90,6 +90,10 @@ export function renderReport(manifest: Omit<Manifest, "files">, keyId: string): 
     })
     .join("");
 
+  const captions = manifest.captions
+    .map((track) => `<li>${escape(t.captionLanguage[track.language])} (${escape(track.machine_translated ? t.translated : t.transcribed)}): ${track.files.map((file) => `<a href="${escape(file)}">${escape(file.split(".").at(-1)!.toUpperCase())}</a>`).join(", ")}</li>`)
+    .join("");
+
   return `<!doctype html>
 <html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
@@ -110,6 +114,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:t
 <table>${row(t.approved, `${showDate(manifest.approved_at)}, ${t.via}`)}${row(t.commercial, manifest.project.commercial ? t.yes : t.no)}${row(t.platforms, manifest.project.platforms.map((name) => PLATFORM[name]).join(", ") || t.none)}${row(t.length, `${manifest.video.seconds} ${t.seconds}`)}${row(`${t.video} SHA-256`, manifest.video.sha256)}</table>
 <h2>${escape(t.results)}</h2>${assets}
 <h2>${escape(t.evidence)}</h2>${evidence ? `<table>${evidence}</table>` : `<p>${escape(t.none)}</p>`}
+${captions ? `<h2>${escape(t.captions)}</h2><p>${escape(t.captionsNote)}</p><ul>${captions}</ul>` : ""}
 <h2>${escape(t.limits)}</h2><ul>${t.limitList.map((line) => `<li>${escape(line)}</li>`).join("")}</ul>
 <p class="small">${escape(t.verify)} <code>${escape(keyId)}</code><br>ReelProof ${escape(manifest.package_id)}, ${escape(manifest.rule_set_version)}</p>
 </body></html>

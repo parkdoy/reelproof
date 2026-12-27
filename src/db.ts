@@ -62,6 +62,15 @@ CREATE TABLE IF NOT EXISTS packages (
   approved_at INTEGER,
   created_at INTEGER NOT NULL
 ) STRICT;
+CREATE TABLE IF NOT EXISTS captions (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL UNIQUE REFERENCES projects(id) ON DELETE CASCADE,
+  video_sha256 TEXT NOT NULL,
+  state TEXT NOT NULL,
+  original_json TEXT,
+  tracks_json TEXT,
+  error TEXT
+) STRICT;
 CREATE TABLE IF NOT EXISTS jobs (
   id INTEGER PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -97,6 +106,8 @@ const ADDED = {
   /** Every upload ever made, so deleting a file does not earn another model call. */
   evidence_seq: "INTEGER NOT NULL DEFAULT 0",
   opinion_given: "INTEGER NOT NULL DEFAULT 0",
+  /** Every time captions were made, because each one costs money. */
+  caption_seq: "INTEGER NOT NULL DEFAULT 0",
 };
 
 export function openDb(file: string): DatabaseSync {
@@ -122,6 +133,7 @@ export interface ProjectRow {
   counted: number;
   evidence_seq: number;
   opinion_given: number;
+  caption_seq: number;
   video_json: string | null;
   created_at: number;
   expires_at: number;
@@ -139,6 +151,17 @@ export interface EvidenceRow {
   extracted_json: string | null;
   confirmed_json: string | null;
   confirmed_at: number | null;
+  error: string | null;
+}
+
+export interface CaptionRow {
+  id: string;
+  project_id: string;
+  video_sha256: string;
+  state: "working" | "ready" | "failed";
+  /** The transcribed track, kept so a failed translation does not pay for the speech again. */
+  original_json: string | null;
+  tracks_json: string | null;
   error: string | null;
 }
 

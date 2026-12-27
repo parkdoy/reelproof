@@ -33,6 +33,8 @@ export const OPERATIONS: Record<string, Operation> = {
   [`DELETE ${P}`]: { summary: "Delete the project and every file in it", status: 204 },
   [`POST ${P}/opinion`]: { summary: "A person's opinion on paying for a package. Not an order", status: 204, who: "review link only", body: json(OpinionBody) },
   [`PUT ${P}/video`]: { summary: "Upload the video: MP4, up to 60 seconds and 50 MiB", status: 200, body: file("video/mp4") },
+  [`POST ${P}/captions`]: { summary: "Transcribe the video's speech and translate it into Korean, English and Japanese captions. The state is in GET project", status: 202 },
+  [`GET ${P}/captions/{item}`]: { summary: "One caption file: ko, en or ja, then .srt or .vtt, such as ko.srt", status: 200, returns: "text/vtt" },
   [`POST ${P}/assets`]: { summary: "Add one AI-made part of the video", status: 201, body: json(AssetBody) },
   [`PATCH ${P}/assets/{item}`]: { summary: "Change some answers about a part", status: 200, body: json(AssetBody.partial()) },
   [`DELETE ${P}/assets/{item}`]: { summary: "Remove a part and its evidence", status: 204 },
@@ -121,6 +123,7 @@ const llms = (publicUrl: string) => `# ReelProof
 - One visitor can start 3 projects a day, and everyone together 50. Limits start again at 00:00 UTC. A 429 answer has Retry-After.
 - Files and results are deleted after 7 days, or at once with DELETE ${publicUrl}/v1/projects/{id}.
 - Evidence files are sent to OpenAI to read their values.
+- Captions are optional and machine-made. The video must be spoken in Korean, English or Japanese. Its sound is sent to Deepgram and the text to OpenAI. Nobody has checked them for accuracy, so say so when you pass them on.
 - Changing or removing an asset or evidence file is only in the REST API, not in MCP.
 `;
 

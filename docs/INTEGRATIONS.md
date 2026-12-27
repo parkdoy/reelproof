@@ -2,7 +2,7 @@
 
 문서 확인일: 2026-12-27 (KST)
 
-**현재 상태:** Sprite, 서비스, keep-awake, OpenAI 커넥터는 실제로 확인했습니다. Deepgram과 Box는 연결 전이며, 두 커넥터의 제한은 문서에서 읽은 값입니다.
+**현재 상태:** Sprite, 서비스, keep-awake, OpenAI 커넥터는 실제로 확인했습니다. Deepgram 커넥터도 12/28에 실제로 확인했습니다. Box는 계정을 만들 때 결제 카드를 요구해 제외했습니다.
 
 ## 검증 결과
 
@@ -16,12 +16,13 @@
 | 없는 연결 ID 호출 | 오류 형식 확인 | `404 {"error":"no claude connection configured for this organization"}` |
 | OpenAI 커넥터 | 성공 | `/v1/responses` 200, 이름 접두사 `reelproof`만 허용 |
 | OpenAI의 막힌 경로 | 오류 형식 확인 | `/v1/files` → `403 {"error":"endpoint is not supported by the OpenAI connector"}` |
-| Deepgram 커넥터 | 연결 안 됨 | connections 0개, restricted 0개 |
-| Box 커넥터 | 연결 안 됨 | connections 0개, restricted 0개 |
+| Deepgram 커넥터 | 성공 | `/v1/listen`, `/v1/speak` 200 |
+| Deepgram의 막힌 경로 | 오류 형식 확인 | `/v1/projects` → `403 {"error":"endpoint is not supported by the Deepgram connector"}` |
+| Box 커넥터 | 제외 | 2026-12-28 결정 |
 | 30초보다 긴 작업 | 성공 (lease 필요) | 아래 "긴 작업 유지" 참고 |
 | 공개 `/health` | 성공 | 12/27 잠시 공개해 로그인 없이 `200 {"status":"ok"}` 확인. 비공개로 복원 후 401 확인 |
 | OpenAI 사용량 | 측정 | 1쪽 영수증 한 장에 최대 726토큰, 약 $0.00014 |
-| Deepgram 사용량 | 미측정 | |
+| Deepgram 사용량 | 계산 | 공개 요금 분당 $0.0043 기준, 60초 영상 한 편에 약 $0.004 |
 
 ## Sprite 명령
 
@@ -80,7 +81,7 @@ fly sprites services register -o ORG -s reelproof http --port 8080 --cwd /home/s
 
 - Sprite 안에서만 쓰고 인증 헤더는 보내지 않습니다.
 - 기본은 모두 거부입니다. 대시보드의 Connectors → Access Configuration에서 이름 접두사나 라벨로 허용합니다.
-- 연결 ID는 `OPENAI_CONNECTION_ID`, `DEEPGRAM_CONNECTION_ID`, `BOX_CONNECTION_ID` 환경 변수로 받습니다.
+- 연결 ID는 `OPENAI_CONNECTION_ID`, `DEEPGRAM_CONNECTION_ID` 환경 변수로 받습니다.
 
 | 커넥터 | 문서상 지원 | 문서상 제한 | 근거 수준 |
 |---|---|---|---|
@@ -107,7 +108,18 @@ OpenAI 사용 방식:
 - 응답 시간은 1.1~4.3초였습니다.
 - 깨끗한 영어 영수증 한 종류만 시험했습니다. 실제 영수증, 한국어 자료, 흐린 사진의 정확도는 모릅니다.
 
-확인할 점: 공통 32 MB 제한이 Box 업로드에도 적용되는지. 적용된다면 Box 한도는 50 MiB가 아닙니다.
+### Deepgram 받아쓰기 시험 (2026-12-28)
+
+가상 음성(Windows와 Deepgram의 합성 음성) 8~11초짜리 세 개로 `scripts/e2e-captions.mjs`를 돌렸습니다.
+
+- 한국어, 영어, 일본어를 모두 바르게 알아듣고 문장마다 시간을 나눴습니다. 업로드 뒤 자막 세 개까지 1.2~3.7초 걸렸습니다.
+- `smart_format`은 "첫 구매"를 "1 구매"로 바꿔 쓰지 않습니다. `punctuate`만 씁니다.
+- 마지막 단어의 끝 시간이 영상보다 길 수 있어 영상 길이로 자릅니다.
+- 소리 없는 영상은 `no_audio`, 말소리가 없으면 `no_speech`로 끝납니다.
+- 음성만 FLAC으로 뽑아 보냅니다. `mip_opt_out=true`로 학습에서 빼며, 문서에 따르면 이런 요청의 자료는 처리하는 동안만 보관합니다.
+- 배경 음악이 큰 영상, 여러 사람이 말하는 영상, 실제 사람 목소리는 시험하지 않았습니다.
+
+출처: [모델과 언어](https://developers.deepgram.com/docs/models-languages-overview), [언어 감지](https://developers.deepgram.com/docs/language-detection), [학습 제외](https://developers.deepgram.com/docs/the-deepgram-model-improvement-partnership-program), [요금](https://deepgram.com/pricing)
 
 문서상 오류: 403 `connection denies all sprites by default`, 403 `endpoint not allowed`.
 

@@ -46,9 +46,9 @@ afterEach(async () => {
 
 const settings = { title: "SAMPLE ad", commercial: true, platforms: [], region: "other" };
 
-test("the seven planned tools, and none that confirms or approves", async () => {
+test("the planned tools, and none that confirms or approves", async () => {
   const { tools } = await mcp.listTools();
-  expect(tools.map((tool) => tool.name).sort()).toEqual(["add_asset", "add_evidence", "create_project", "get_result", "list_rules", "request_package", "run_check"]);
+  expect(tools.map((tool) => tool.name).sort()).toEqual(["add_asset", "add_evidence", "create_project", "get_result", "list_rules", "make_captions", "request_package", "run_check"]);
   expect(mcp.getInstructions()).toContain("review_url");
 });
 
@@ -123,7 +123,7 @@ test("bad input and inline files over 3 MiB get a clear error", async () => {
 
 test("clients on the 2025 protocol still work", async () => {
   const old = await connect("legacy");
-  expect((await old.listTools()).tools).toHaveLength(7);
+  expect((await old.listTools()).tools).toHaveLength(8);
   expect((await use("list_rules", {}, old)).data.sources.length).toBeGreaterThan(5);
   await old.close();
 });

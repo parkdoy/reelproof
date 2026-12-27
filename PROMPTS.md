@@ -5,7 +5,7 @@
 ## 시작 전에 직접 할 일
 
 - [ ] Fly.io 가입, 카드 등록 여부 결정 (무료 플랜은 시작 $1, 카드 등록 시 월 $5 사용량)
-- [ ] Sprites 대시보드에서 OpenAI, Deepgram, Box 커넥터 연결
+- [ ] Sprites 대시보드에서 OpenAI, Deepgram 커넥터 연결 (Box는 2026-12-28에 제외)
 - [ ] OpenAI 지출 한도 설정
 - [ ] 코드를 올릴 GitHub 저장소 준비
 - [ ] 직접 만든 30~60초 데모 영상 준비
@@ -89,7 +89,7 @@ CLAUDE.md와 PLAN.md 5~9장, docs/RULES.md의 약관 감시, docs/INTEGRATIONS.m
 1. MCP 서버: PLAN.md의 도구 7개. REST와 같은 서비스 코드를 쓰고 사람 승인 권한은 주지 않는다. llms.txt와 OpenAPI 문서도 만든다.
 2. 약관 감시: 하루 한 번 Automation으로 실행한다. 변경되면 관련 결과를 needs_review로 표시한다. 접근 실패를 "변경 없음"으로 처리하지 않는다. 데모용 변경은 SAMPLE 출처로만 재현한다.
 3. 자막: 음성을 추출해 Deepgram으로 받아쓰고 시간 정보를 유지하며 한국어, 영어, 일본어 SRT와 VTT를 만든다. 기계 번역임을 표시한다.
-4. Box: is_owner 프로젝트의 승인된 패키지만 저장한다. 외부 프로젝트가 저장되지 않는 테스트를 만든다.
+4. (제외됨, PLAN.md 5장) Box: is_owner 프로젝트의 승인된 패키지만 저장한다. 외부 프로젝트가 저장되지 않는 테스트를 만든다.
 
 시간이 부족하면 일본어 자막, Box, 자막 순으로 줄이고 알려준다.
 

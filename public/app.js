@@ -48,6 +48,7 @@ const drafts = new Map(); // values typed for a file, by evidence id
 const originals = new Map(); // object URLs, by evidence id
 const chosen = new Set(); // files to include in the ZIP
 let acceptOpen = false;
+let includeCaptions = false;
 const opinion = { would_pay: null, price: "" };
 
 const say = (text) => {
@@ -131,7 +132,7 @@ let polling = false;
 async function poll() {
   if (polling) return;
   polling = true;
-  while (access && !lost && project && (project.evidence.some((item) => item.state === "extracting") || check?.guidance_state === "pending")) {
+  while (access && !lost && project && (project.evidence.some((item) => item.state === "extracting") || project.captions?.state === "working" || check?.guidance_state === "pending")) {
     await new Promise((resolve) => setTimeout(resolve, 1200));
     if (busy) continue;
     const before = JSON.stringify([project, check]);
@@ -590,11 +591,37 @@ function resultsStep() {
 
 // --- package ---
 
-async function download(item) {
-  const response = await request("GET", url(`/packages/${item.id}/file`));
-  const link = h("a", { href: URL.createObjectURL(await response.blob()), download: `reelproof-${item.id.slice(4, 12)}.zip` });
+async function save(path, name) {
+  const response = await request("GET", url(path));
+  const link = h("a", { href: URL.createObjectURL(await response.blob()), download: name });
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
+const download = (item) => save(`/packages/${item.id}/file`, `reelproof-${item.id.slice(4, 12)}.zip`);
+
+const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
+
+function captionSection() {
+  const { captions } = project;
+  const text = t().captions;
+  const current = captions && !captions.stale ? captions : null;
+  const make = () => act(t().working, () => call("POST", "/captions"));
+  return h("section", { class: "group" }, h("h3", {}, text.title), h("p", { class: "quiet" }, text.intro),
+    captions?.stale && h("p", { class: "note warn" }, text.stale),
+    current?.state === "working" && h("p", { class: "note", role: "status" }, text.making),
+    current?.state === "failed" && h("p", { class: "note warn" }, text.failed[current.error] ?? text.failed.other),
+    (!current || current.state === "failed") && [h("p", { class: "small quiet" }, text.privacy), h("div", {}, button(text.make, make))],
+    current?.state === "ready" && [
+      h("p", { class: "note warn" }, text.unchecked),
+      h("ul", { class: "items" }, current.tracks.map((track) => {
+        const name = (format) => `${track.language}-${track.machine_translated ? "machine-translated" : "machine-transcribed"}.${format}`;
+        return h("li", {},
+          h("div", { class: "split" }, h("p", {}, h("strong", {}, text.languages[track.language]), `, ${track.machine_translated ? text.translated : text.transcribed}`),
+            h("div", { class: "choices" }, ["srt", "vtt"].map((format) => button(format.toUpperCase(), () => act(t().working, () => save(`/captions/${track.language}.${format}`, name(format))), { "aria-label": `${text.languages[track.language]} ${format.toUpperCase()} ${text.get}` })))),
+          h("details", {}, h("summary", {}, text.show), h("ol", { class: "cues", lang: track.language }, track.cues.map((cue) => h("li", {}, h("span", { class: "quiet" }, clock(cue.start)), " ", cue.text)))));
+      })),
+    ]);
 }
 
 function opinionForm() {
@@ -618,11 +645,12 @@ function packageStep() {
   const usable = check?.current && project.video;
   const confirmed = project.evidence.filter((item) => item.state === "confirmed");
   const needsAccept = check && check.status !== "evidence_present";
+  const captionsReady = project.captions?.state === "ready" && !project.captions.stale;
   const approve = (event) => {
     event.preventDefault();
     act(t().working, async () => {
       const { id } = await call("POST", "/packages", { check_id: check.id });
-      await call("POST", `/packages/${id}/approve`, { evidence_ids: confirmed.filter((item) => chosen.has(item.id)).map((item) => item.id), accept_open_items: acceptOpen });
+      await call("POST", `/packages/${id}/approve`, { evidence_ids: confirmed.filter((item) => chosen.has(item.id)).map((item) => item.id), accept_open_items: acceptOpen, include_captions: includeCaptions && captionsReady });
     }, () => { acceptOpen = false; });
   };
   return [
@@ -641,8 +669,10 @@ function packageStep() {
           return h("label", { class: "tick" }, h("input", { type: "checkbox", id: `pick-${item.id}`, checked: chosen.has(item.id), onchange: (event) => { if (event.target.checked) chosen.add(item.id); else chosen.delete(item.id); } }),
             h("span", {}, t().types[item.type], `: ${asset ? partName(asset) : (item.confirmed.tool ?? megabytes(item.size))}`));
         })),
+      captionsReady && h("label", { class: "tick" }, h("input", { type: "checkbox", id: "pick-captions", checked: includeCaptions, onchange: (event) => { includeCaptions = event.target.checked; } }), h("span", {}, t().captions.include)),
       needsAccept && h("label", { class: "tick" }, h("input", { type: "checkbox", id: "accept-open", required: true, checked: acceptOpen, onchange: (event) => { acceptOpen = event.target.checked; } }), h("span", {}, t().acceptOpen)),
       h("div", {}, submit(t().approve))),
+    project.video && captionSection(),
     ready.length > 0 && !project.opinion_given && opinionForm(),
     h("details", {}, h("summary", {}, t().verifyTitle), h("p", {}, t().verifyText), h("a", { href: "/v1/signing-key", download: "reelproof-public-key.pem" }, t().publicKey)),
   ];

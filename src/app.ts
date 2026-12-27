@@ -82,6 +82,12 @@ export function buildApp(options: AppOptions): FastifyInstance {
     return service.putVideo(project, ...upload(request));
   });
 
+  app.post("/v1/projects/:id/captions", async (request, reply) => reply.code(202).send(service.makeCaptions(open(request).project)));
+  app.get("/v1/projects/:id/captions/:item", async (request, reply) => {
+    const file = service.captionFile(open(request).project, item(request));
+    return reply.headers({ "content-type": `${file.type}; charset=utf-8`, "content-disposition": `attachment; filename="${file.name}"` }).send(file.text);
+  });
+
   app.post("/v1/projects/:id/assets", async (request, reply) => reply.code(201).send(service.addAsset(open(request).project, request.body)));
   app.patch("/v1/projects/:id/assets/:item", async (request) => service.updateAsset(open(request).project, item(request), request.body));
   app.delete("/v1/projects/:id/assets/:item", async (request, reply) => {

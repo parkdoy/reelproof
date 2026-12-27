@@ -23,7 +23,7 @@ const use = async (name, args = {}) => {
   if (result.isError) throw new Error(`${name}: ${result.content[0].text}`);
   return data;
 };
-expect("tools", (await client.listTools()).tools.length, 7);
+expect("tools", (await client.listTools()).tools.length, 8);
 expect("SAMPLE page as reviewed", monitor("restore").status, 0);
 
 const project = await use("create_project", { title: "SAMPLE MCP e2e", commercial: true, platforms: [], region: "other", locale: "ko" });

@@ -6,10 +6,11 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Readable } from "node:stream";
 import { z } from "zod";
 import { advise, EvidenceValues, extractEvidence, fallbackGuidance, openProblems, toRuleEvidence, withOffset } from "./agent.js";
-import { type CheckRow, type EvidenceRow, openDb, type PackageRow, type ProjectRow } from "./db.js";
+import { CAPTION_LANGUAGES, CaptionFormat, toCues, type Track, trackFile, translateCues, writeTrack } from "./captions.js";
+import { type CaptionRow, type CheckRow, type EvidenceRow, openDb, type PackageRow, type ProjectRow } from "./db.js";
 import { HttpError } from "./errors.js";
 import { discard, EVIDENCE_LIMIT, ffprobe, MAX_SECONDS, type Probe, ProjectFiles, sniff, VIDEO_LIMIT } from "./files.js";
-import type { Model } from "./model.js";
+import { type Model, ModelError } from "./model.js";
 import { type SourceStatus, sourceStatuses } from "./monitor.js";
 import { buildPackage, type Manifest } from "./package.js";
 import { Queue, type QueueOptions } from "./queue.js";
@@ -17,12 +18,13 @@ import { RULE_SET_VERSION } from "./rules/catalog.js";
 import { applyChangedSources, checkProject } from "./rules/check.js";
 import { compareChecks } from "./rules/compare.js";
 import { Asset, type CheckResult, Platform, ProjectInput } from "./rules/schema.js";
+import { type AudioReader, deepgram, ffmpegAudio, type Transcriber } from "./speech.js";
 import { DEFAULT_LIMITS, Usage, type UsageLimits, type Visitor } from "./usage.js";
 import { openSigner, type Signer } from "./signing.js";
 
 const LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
-const LIMITS = { assets: 20, evidence: 30, uploads: 60, checks: 50, packages: 20 };
-// Leaves room under Box's 50 MiB upload limit.
+const LIMITS = { assets: 20, evidence: 30, uploads: 60, checks: 50, packages: 20, captions: 5 };
+// The ZIP is built in memory.
 const PACKAGE_EVIDENCE_LIMIT = 45 * 1024 * 1024;
 
 export const ProjectSettings = z.strictObject({
@@ -52,6 +54,7 @@ export const ApproveBody = z.strictObject({
   evidence_ids: z.array(z.string()).max(LIMITS.evidence),
   /** Must be true to issue a package whose status is not evidence_present. */
   accept_open_items: z.boolean().default(false),
+  include_captions: z.boolean().default(false),
 });
 
 export const OpinionBody = z.strictObject({
@@ -78,6 +81,8 @@ export interface ServiceOptions {
   model: Model;
   publicUrl: string;
   probe?: Probe;
+  audio?: AudioReader;
+  transcribe?: Transcriber;
   now?: () => number;
   queue?: QueueOptions;
   limits?: Partial<UsageLimits>;
@@ -108,6 +113,7 @@ export class Service {
       {
         extract: { run: (id, signal) => this.runExtract(id, signal), failed: (id, code) => this.extractFailed(id, code) },
         advise: { run: (id, signal) => this.runAdvise(id, signal), failed: (id) => this.adviseFailed(id) },
+        captions: { run: (id, signal) => this.runCaptions(id, signal), failed: (id, code) => this.captionsFailed(id, code) },
       },
       options.queue,
     );
@@ -191,6 +197,7 @@ export class Service {
       assets: this.assets(project.id),
       evidence: this.evidenceRows(project.id).map((row) => this.describeEvidence(row)),
       packages: this.packageRows(project.id).map((row) => this.describePackage(project, row)),
+      captions: this.describeCaptions(project),
       latest_check: latest ? { id: latest.id, status: this.resultNow(latest).status } : null,
       opinion_given: project.opinion_given === 1,
       expires_at: new Date(project.expires_at).toISOString(),
@@ -241,6 +248,58 @@ export class Service {
       await discard(upload.path);
       throw error;
     }
+  }
+
+  // --- captions ---
+
+  /** Starts captions for the current video. Asking again returns the ones that are there. */
+  makeCaptions(project: ProjectRow) {
+    if (!project.video_json) throw new HttpError(409, "no_video", "Upload the video before making captions.");
+    const { sha256: video } = JSON.parse(project.video_json) as Manifest["video"];
+    const current = this.captionRow(project.id);
+    if (current && current.video_sha256 === video && current.state !== "failed") return this.describeCaptions(project)!;
+    if (project.caption_seq >= LIMITS.captions) throw new HttpError(409, "too_many_captions", `Captions can be made ${LIMITS.captions} times for a project.`);
+    // If only the translation failed, the speech does not have to be read again.
+    const original = current?.video_sha256 === video ? current.original_json : null;
+    const id = newId("cap");
+    this.db.prepare("DELETE FROM captions WHERE project_id = ?").run(project.id);
+    this.db.prepare("INSERT INTO captions (id, project_id, video_sha256, state, original_json) VALUES (?, ?, ?, 'working', ?)").run(id, project.id, video, original);
+    this.db.prepare("UPDATE projects SET caption_seq = caption_seq + 1 WHERE id = ?").run(project.id);
+    this.queue.add(project.id, "captions", id);
+    return this.describeCaptions(project)!;
+  }
+
+  /** One caption file, named like "ko.srt". */
+  captionFile(project: ProjectRow, name: string) {
+    const [language, extension, ...rest] = name.split(".");
+    const format = CaptionFormat.safeParse(extension);
+    const track = this.captionTracks(project)?.find((item) => item.language === language);
+    if (!track || !format.success || rest.length > 0) throw new HttpError(404, "captions_not_found", "No such captions for the current video.");
+    return { name: trackFile(track, format.data), type: format.data === "srt" ? "application/x-subrip" : "text/vtt", text: writeTrack(track, format.data) };
+  }
+
+  private captionRow(projectId: string): CaptionRow | undefined {
+    return this.db.prepare("SELECT * FROM captions WHERE project_id = ?").get(projectId) as unknown as CaptionRow | undefined;
+  }
+
+  /** Finished captions, but only if they belong to the video that is there now. */
+  private captionTracks(project: ProjectRow): Track[] | null {
+    const row = this.captionRow(project.id);
+    const video = project.video_json ? (JSON.parse(project.video_json) as Manifest["video"]).sha256 : null;
+    return row?.state === "ready" && row.video_sha256 === video ? JSON.parse(row.tracks_json!) : null;
+  }
+
+  private describeCaptions(project: ProjectRow) {
+    const row = this.captionRow(project.id);
+    if (!row) return null;
+    const video = project.video_json ? (JSON.parse(project.video_json) as Manifest["video"]).sha256 : null;
+    return {
+      state: row.state,
+      error: row.error,
+      /** The video was replaced, so these no longer match it. */
+      stale: row.video_sha256 !== video,
+      tracks: ((row.tracks_json ? JSON.parse(row.tracks_json) : []) as Track[]).map(({ language, machine_translated, cues }) => ({ language, machine_translated, cues })),
+    };
   }
 
   // --- assets ---
@@ -450,7 +509,7 @@ export class Service {
 
   async approvePackage(project: ProjectRow, scope: Scope, packageId: string, body: unknown) {
     if (scope !== "review") throw new HttpError(403, "human_review_required", "Packages can only be approved through the review link.");
-    const { evidence_ids, accept_open_items } = ApproveBody.parse(body);
+    const { evidence_ids, accept_open_items, include_captions } = ApproveBody.parse(body);
     const row = this.packageRow(project.id, packageId);
     if (row.state === "ready") throw new HttpError(409, "already_approved", "This package has already been approved.");
     const check = this.checkRow(project.id, row.check_id);
@@ -479,10 +538,12 @@ export class Service {
       data.set(item.id, file);
     }
 
+    const captions = include_captions ? this.captionTracks(project) : null;
+    if (include_captions && !captions) throw new HttpError(409, "no_captions", "There are no finished captions for this video.");
     const approvedAt = new Date(this.now());
     const zip = buildPackage(
       {
-        id: packageId, project: settings, video, assets, result, approvedAt,
+        id: packageId, project: settings, video, assets, result, approvedAt, captions,
         evidence: confirmed.map((item) => ({ row: item, data: data.get(item.id) ?? null })),
       },
       this.signer,
@@ -578,6 +639,39 @@ export class Service {
   /** Writes only the guidance columns. Nothing a model returns can reach result_json. */
   private saveGuidance(id: string, guidance: unknown): void {
     this.db.prepare("UPDATE checks SET guidance_json = ?, guidance_state = 'ready' WHERE id = ?").run(JSON.stringify(guidance), id);
+  }
+
+  private async runCaptions(id: string, signal: AbortSignal): Promise<void> {
+    const read = () => this.db
+      .prepare("SELECT captions.*, projects.video_json FROM captions JOIN projects ON projects.id = captions.project_id WHERE captions.id = ? AND state = 'working'")
+      .get(id) as unknown as (CaptionRow & { video_json: string }) | undefined;
+    const row = read();
+    if (!row) return;
+    const video = JSON.parse(row.video_json) as Manifest["video"];
+    let original = row.original_json ? (JSON.parse(row.original_json) as Track) : null;
+    if (!original) {
+      const audio = await (this.options.audio ?? ffmpegAudio)(this.files.video(row.project_id), signal);
+      const now = read();
+      if (!now) return;
+      if ((JSON.parse(now.video_json) as Manifest["video"]).sha256 !== row.video_sha256) throw new ModelError("video_changed", false);
+      this.usage.takeSpeech(video.seconds);
+      const { language, words } = await (this.options.transcribe ?? deepgram(undefined))(audio, signal);
+      const cues = toCues(words, language, video.seconds);
+      if (cues.length === 0) throw new ModelError("no_speech", false);
+      if (signal.aborted) return;
+      original = { language, machine_translated: false, cues };
+      this.db.prepare("UPDATE captions SET original_json = ? WHERE id = ?").run(JSON.stringify(original), id);
+    }
+    const { language, cues } = original;
+    const translated = await Promise.all(
+      CAPTION_LANGUAGES.filter((to) => to !== language).map(async (to) => ({ language: to, machine_translated: true, cues: await translateCues(this.model, cues, language, to, signal) })),
+    );
+    if (signal.aborted) return;
+    this.db.prepare("UPDATE captions SET state = 'ready', tracks_json = ? WHERE id = ?").run(JSON.stringify([original, ...translated]), id);
+  }
+
+  private captionsFailed(id: string, code: string): void {
+    this.db.prepare("UPDATE captions SET state = 'failed', error = ? WHERE id = ? AND state = 'working'").run(code, id);
   }
 
   // --- reading rows ---

@@ -168,6 +168,17 @@ const ko = {
   home: "새 영상 등록하기",
 
   startNotice: "올린 영상과 자료는 7일 뒤 자동으로 지워지고, 언제든 바로 지울 수 있어요.",
+  captions: {
+    title: "자막 만들기 (선택)", intro: "영상 속 말을 받아써 한국어, 영어, 일본어 자막을 만듭니다. 한국어, 영어, 일본어로 말하는 영상에서 쓸 수 있어요.",
+    privacy: "누르면 영상의 소리를 Deepgram으로, 받아쓴 글을 OpenAI로 보냅니다. 화면은 보내지 않아요.", make: "자막 만들기", making: "소리를 듣고 자막을 만들고 있어요. 보통 1분 안에 끝납니다.",
+    unchecked: "기계가 받아쓰고 번역한 자막이라 틀릴 수 있어요. 쓰기 전에 직접 읽어 보세요.", stale: "영상을 바꾸기 전에 만든 자막이에요. 새로 만들어 주세요.",
+    transcribed: "기계 받아쓰기", translated: "기계 번역", show: "자막 읽어 보기", get: "받기", include: "자막도 ZIP에 넣기 (기계가 만든 자막이라고 표시됩니다)",
+    languages: { ko: "한국어", en: "영어", ja: "일본어" },
+    failed: {
+      no_audio: "이 영상에는 소리가 없어요.", no_speech: "영상에서 말소리를 찾지 못했어요.", language_unclear: "어느 언어인지 알아듣지 못했어요. 한국어, 영어, 일본어만 됩니다.",
+      speech_daily_limit: "오늘 만들 수 있는 자막을 다 썼어요. 한국 시간 오전 9시가 지나면 다시 됩니다.", model_daily_limit: "오늘 쓸 수 있는 번역을 다 썼어요. 한국 시간 오전 9시가 지나면 다시 됩니다.", other: "자막을 만들지 못했어요. 다시 시도해 주세요.",
+    },
+  },
   opinion: {
     title: "의견을 들려주세요", text: "결제나 예약이 아닙니다. 서비스를 계속 만들지 정하려고 묻는 질문이고, 답은 누구의 것인지 모르게 저장합니다.",
     question: "이 증빙 묶음이 유료라면 쓰시겠어요?", price: "한 번에 얼마까지 내겠어요? (원)", priceHint: "비워 두어도 됩니다.", send: "의견 보내기", thanks: "의견을 보냈어요. 고맙습니다.",
@@ -177,13 +188,14 @@ const ko = {
     intro: "ReelProof는 해커톤에서 만든 시험 서비스입니다. 무엇을 받고, 어디로 보내고, 언제 지우는지 적었습니다.",
     sections: [
       { title: "받는 것", items: [
-        "올린 영상과 증빙 자료, 입력한 답변, 자료에서 읽은 값, 검수 기록, 증빙 묶음",
+        "올린 영상과 증빙 자료, 입력한 답변, 자료에서 읽은 값, 검수 기록, 자막, 증빙 묶음",
         "하루 사용 횟수를 세기 위한 접속 주소(IP). 원래 주소 대신 알아볼 수 없게 바꾼 값만 저장하고, 매일 바뀌는 열쇠와 함께 다음 날 이후 첫 정리 때 지웁니다.",
         "회원 가입은 없습니다. 이름이나 이메일을 묻지 않습니다.",
       ] },
       { title: "보내는 곳", items: [
         "서비스와 파일은 Fly.io 서버에 있습니다.",
-        "증빙 자료는 날짜와 요금제를 읽기 위해 OpenAI로 보냅니다. 무엇부터 고칠지 안내할 때는 확인할 항목과 도구 이름을 보냅니다. 영상은 보내지 않습니다.",
+        "증빙 자료는 날짜와 요금제를 읽기 위해 OpenAI로 보냅니다. 무엇부터 고칠지 안내할 때는 확인할 항목과 도구 이름을 보냅니다.",
+        "자막을 만들 때만 영상의 소리를 Deepgram으로, 받아쓴 글을 OpenAI로 보냅니다. 화면은 보내지 않습니다. Deepgram에는 학습에 쓰지 말라고 요청하며, 그 요청이 붙은 소리는 처리하는 동안만 보관한다고 안내합니다.",
         "OpenAI에는 저장하지 않도록 요청합니다. 그래도 남용 감시 기록에는 최대 30일 남을 수 있습니다.",
       ] },
       { title: "지우는 때", items: [
@@ -204,6 +216,8 @@ const ko = {
   },
 
   errors: {
+    too_many_captions: "이 프로젝트에서 자막을 만들 수 있는 횟수를 다 썼어요.",
+    no_captions: "이 영상에 맞는 완성된 자막이 없어요.",
     visitor_limit: "하루에 3개까지 등록할 수 있어요. 한국 시간 오전 9시가 지나면 다시 등록할 수 있습니다.",
     daily_limit: "오늘 받을 수 있는 프로젝트가 다 찼어요. 한국 시간 오전 9시가 지나면 다시 열립니다.",
     storage_full: "지금은 새 파일을 저장할 공간이 없어요. 나중에 다시 시도하세요.",
@@ -394,6 +408,17 @@ const en = {
   home: "Register a new video",
 
   startNotice: "The video and files are deleted after 7 days, and you can delete them at any time.",
+  captions: {
+    title: "Make captions (optional)", intro: "We transcribe the speech and make Korean, English and Japanese captions. The video must be spoken in one of these languages.",
+    privacy: "Pressing this sends the video's sound to Deepgram and the transcript to OpenAI. The picture is not sent.", make: "Make captions", making: "Listening and writing captions. This usually takes under a minute.",
+    unchecked: "A machine transcribed and translated these, so they may be wrong. Read them before you use them.", stale: "These captions were made before you changed the video. Make new ones.",
+    transcribed: "machine transcription", translated: "machine translation", show: "Read the captions", get: "download", include: "Include the captions in the ZIP (marked as machine-made)",
+    languages: { ko: "Korean", en: "English", ja: "Japanese" },
+    failed: {
+      no_audio: "This video has no sound.", no_speech: "We found no speech in the video.", language_unclear: "We could not tell which language this is. Only Korean, English and Japanese work.",
+      speech_daily_limit: "Today's captions are used up. They start again after 00:00 UTC.", model_daily_limit: "Today's translations are used up. They start again after 00:00 UTC.", other: "The captions could not be made. Please try again.",
+    },
+  },
   opinion: {
     title: "Tell us what you think", text: "This is not a payment or an order. We ask to decide whether to keep building this, and store the answer without knowing whose it is.",
     question: "Would you use this package if it cost money?", price: "What would you pay each time? (US dollars)", priceHint: "You can leave this empty.", send: "Send my opinion", thanks: "Your opinion was sent. Thank you.",
@@ -403,13 +428,14 @@ const en = {
     intro: "ReelProof is a trial service made for a hackathon. This page says what it takes in, where that goes and when it is deleted.",
     sections: [
       { title: "What we receive", items: [
-        "The video and evidence files you upload, your answers, the values read from the files, the check records and the evidence packages",
+        "The video and evidence files you upload, your answers, the values read from the files, the check records, the captions and the evidence packages",
         "Your network address (IP), to count daily use. We store only a scrambled value, not the address, and erase it with its daily key at the first clean-up on a later day.",
         "There are no accounts. We do not ask for a name or an email address.",
       ] },
       { title: "Where it goes", items: [
         "The service and the files are on Fly.io servers.",
-        "Evidence files are sent to OpenAI to read dates and plans. For advice on what to fix first, we send the open items and tool names. The video is not sent.",
+        "Evidence files are sent to OpenAI to read dates and plans. For advice on what to fix first, we send the open items and tool names.",
+        "Only when you make captions, the video's sound goes to Deepgram and the transcript to OpenAI. The picture is not sent. We ask Deepgram not to use the sound for training, and it says it keeps such sound only while processing it.",
         "We ask OpenAI not to store them. Its abuse monitoring logs may still keep them for up to 30 days.",
       ] },
       { title: "When it is deleted", items: [
@@ -430,6 +456,8 @@ const en = {
   },
 
   errors: {
+    too_many_captions: "This project has used all its caption attempts.",
+    no_captions: "There are no finished captions for this video.",
     visitor_limit: "You can register 3 a day. You can register again after 00:00 UTC.",
     daily_limit: "Today's places are all taken. They open again after 00:00 UTC.",
     storage_full: "There is no room for new files right now. Try again later.",

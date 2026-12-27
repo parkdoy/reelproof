@@ -13,11 +13,12 @@ export interface UsageLimits {
   projectsPerVisitor: number;
   projectsPerDay: number;
   modelTokensPerDay: number;
+  speechSecondsPerDay: number;
   /** Uploads stop when the disk has less room than this. */
   freeBytes: number;
 }
 
-export const DEFAULT_LIMITS: UsageLimits = { projectsPerVisitor: 3, projectsPerDay: 50, modelTokensPerDay: 3_000_000, freeBytes: 5 * 1024 ** 3 };
+export const DEFAULT_LIMITS: UsageLimits = { projectsPerVisitor: 3, projectsPerDay: 50, modelTokensPerDay: 3_000_000, speechSecondsPerDay: 3600, freeBytes: 5 * 1024 ** 3 };
 
 /** Counted when a reply does not say how many tokens it used. */
 const UNKNOWN_TOKENS = 10_000;
@@ -101,12 +102,22 @@ export class Usage {
     this.db.prepare("INSERT INTO daily_numbers (day, name, value) VALUES (?, ?, ?) ON CONFLICT (day, name) DO UPDATE SET value = value + excluded.value").run(dayOf(this.now()), name, amount);
   }
 
+  private today(name: string): number {
+    return (this.db.prepare("SELECT value FROM daily_numbers WHERE day = ? AND name = ?").get(dayOf(this.now()), name) as { value: number } | undefined)?.value ?? 0;
+  }
+
+  /** Counted before the call, so a call that fails half way is still paid for here. */
+  takeSpeech(seconds: number): void {
+    const amount = Math.ceil(seconds);
+    if (this.today("speech_seconds") + amount > this.limits.speechSecondsPerDay) throw new ModelError("speech_daily_limit", false);
+    this.add("speech_seconds", amount);
+  }
+
   /** Stops calling the model for the day once the token budget is used. People can still type values by hand. */
   budgeted(model: Model): Model {
     return {
       json: async <T>(request: ModelRequest<T>): Promise<T> => {
-        const row = this.db.prepare("SELECT value FROM daily_numbers WHERE day = ? AND name = 'model_tokens'").get(dayOf(this.now())) as { value: number } | undefined;
-        if ((row?.value ?? 0) >= this.limits.modelTokensPerDay) throw new ModelError("model_daily_limit", false);
+        if (this.today("model_tokens") >= this.limits.modelTokensPerDay) throw new ModelError("model_daily_limit", false);
         let used: number | null = null;
         try {
           return await model.json({ ...request, onUsage: (tokens) => { used = tokens; } });
