@@ -152,6 +152,12 @@ describe("edges of the paid period", () => {
     expect(run({ ...next, period_start: "2026-11-20" }, "2026-11-12")).toEqual(["SUNO-02/downloaded_outside_paid_period"]);
   });
 
+  test("a day without a time zone covers that day everywhere on Earth", () => {
+    const iso = (value: string) => Object.values(toSpan(value)).map((ms) => new Date(ms).toISOString());
+    expect(iso("2026-10-05")).toEqual(["2026-10-04T10:00:00.000Z", "2026-10-06T12:00:00.000Z"]);
+    expect(iso("2026-10-05+09:00")).toEqual(["2026-10-04T15:00:00.000Z", "2026-10-05T15:00:00.000Z"]);
+  });
+
   test("position tells before, after and gap apart", () => {
     const periods = mergePeriods([
       { period_start: "2026-03-01Z", period_end: "2026-04-01Z" },
