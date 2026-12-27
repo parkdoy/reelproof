@@ -1,0 +1,113 @@
+# 외부 연동 기록
+
+문서 확인일: 2026-12-27 (KST)
+
+**현재 상태:** Sprite, 서비스, keep-awake, OpenAI 커넥터는 실제로 확인했습니다. Deepgram과 Box는 연결 전이며, 두 커넥터의 제한은 문서에서 읽은 값입니다.
+
+## 검증 결과
+
+| 항목 | 상태 | 실제 출력 |
+|---|---|---|
+| 로컬 `/health` | 성공 | `200 {"status":"ok"}` |
+| fly CLI | 성공 | 0.5.42로 업데이트, 로그인됨 |
+| Sprite 생성 | 성공 | `reelproof`, 2 CPU·4 GB, 라벨 `app:reelproof` |
+| Sprite 안 `/health` | 성공 | `200 {"status":"ok"}` |
+| URL 비공개 | 성공 | 로그인 없이 요청하면 401 |
+| 없는 연결 ID 호출 | 오류 형식 확인 | `404 {"error":"no claude connection configured for this organization"}` |
+| OpenAI 커넥터 | 성공 | `/v1/responses` 200, 이름 접두사 `reelproof`만 허용 |
+| OpenAI의 막힌 경로 | 오류 형식 확인 | `/v1/files` → `403 {"error":"endpoint is not supported by the OpenAI connector"}` |
+| Deepgram 커넥터 | 연결 안 됨 | connections 0개, restricted 0개 |
+| Box 커넥터 | 연결 안 됨 | connections 0개, restricted 0개 |
+| 30초보다 긴 작업 | 성공 (lease 필요) | 아래 "긴 작업 유지" 참고 |
+| 공개 `/health` | 성공 | 12/27 잠시 공개해 로그인 없이 `200 {"status":"ok"}` 확인. 비공개로 복원 후 401 확인 |
+| OpenAI 사용량 | 측정 | 1쪽 영수증 한 장에 최대 726토큰, 약 $0.00014 |
+| Deepgram 사용량 | 미측정 | |
+
+## Sprite 명령
+
+`ORG`는 Fly 조직 slug입니다. `fly` 명령은 PowerShell에서 실행합니다.
+
+```powershell
+fly sprites create -o ORG reelproof --skip-console
+fly sprites exec -o ORG -s reelproof -- sh -lc 'node --version; which ffmpeg ffprobe'
+fly sprites file push -o ORG -s reelproof ./app.tar /tmp/app.tar
+```
+
+Sprite 안 (bash):
+
+```bash
+sprite-env connectors list
+sprite-env service register http --port 8080 --protocol http -- npm start
+```
+
+공개 전환 (사용자 승인 후) / 되돌리기:
+
+```powershell
+fly sprites config update -o ORG reelproof --url-auth public
+fly sprites config update -o ORG reelproof --url-auth sprite
+```
+
+- URL은 기본 비공개입니다.
+- `file push`로 올린 파일의 소유자는 root입니다. 16 MiB를 넘는 파일은 fly CLI 0.5.39 이상이 필요합니다.
+
+출처: [빠른 시작](https://docs.fly.io/sprites/quickstart.md), [서비스](https://docs.fly.io/sprites/concepts/services.md)
+
+## Sprite 환경 (실측)
+
+- Node.js 26.10, npm 11.19, git, sqlite3가 있습니다. 계획의 Node.js 22와 다르며, 현재 서버는 26에서 동작합니다.
+- ffmpeg와 ffprobe는 기본으로 없습니다. `scripts/setup-sprite.sh`가 설치합니다(설치된 버전 8.0.1).
+- PowerShell에서 따옴표가 섞인 명령을 보내면 깨질 수 있으므로 긴 작업은 `scripts/` 파일로 올려 실행합니다.
+
+## 커넥터 게이트웨이
+
+`http://sprite.internal/v1/gateway/<provider>/<connection_id>/<path>`
+
+- Sprite 안에서만 쓰고 인증 헤더는 보내지 않습니다.
+- 기본은 모두 거부입니다. 대시보드의 Connectors → Access Configuration에서 이름 접두사나 라벨로 허용합니다.
+- 연결 ID는 `OPENAI_CONNECTION_ID`, `DEEPGRAM_CONNECTION_ID`, `BOX_CONNECTION_ID` 환경 변수로 받습니다.
+
+| 커넥터 | 문서상 지원 | 문서상 제한 | 근거 수준 |
+|---|---|---|---|
+| OpenAI | `/v1/responses`, `/v1/chat/completions`, `/v1/embeddings`, `/v1/models` | 요청 본문 32 MB(커넥터 공통). `/v1/files` 불가 | 생태계 페이지 원문 |
+| Deepgram | `/v1/listen`, `/v1/speak`, `/v2/speak` | 요청 32 MB, 120초, WebSocket 불가. 키 저장·시험 시 약 18초 분량 과금 | 생태계 페이지 요약, 낮음 |
+| Box | OAuth 연결, `root_readwrite` 필요 | 업로드 50 MiB, 다운로드 응답당 64 MiB, 삭제·공유 불가 | 생태계 페이지 요약, 낮음 |
+
+OpenAI 사용 방식:
+
+- 모델 후보는 `gpt-6-luna`입니다. 이미지 입력과 정해진 JSON 출력을 지원하며, 100만 토큰당 입력 $0.1, 출력 $0.5입니다. 증거 추출이 부정확하면 상위 모델과 비교합니다.
+- 파일 API가 막혀 있으므로 PDF는 `input_file`의 `file_data`, 이미지는 `input_image`의 data URL로 요청 본문에 넣습니다. base64는 원본보다 약 33% 커지므로 32 MB 제한을 감안합니다.
+- 추출 결과는 `text.format`의 `json_schema`와 `strict: true`로 받고, Zod로 다시 검사합니다.
+- `store: false`를 넣습니다. API 자료는 기본적으로 학습에 쓰이지 않지만, 남용 감시 로그는 최대 30일 남을 수 있습니다.
+
+출처: [모델](https://developers.openai.com/api/docs/models/gpt-6-luna), [파일 입력](https://developers.openai.com/api/docs/guides/pdf-files), [구조화 출력](https://developers.openai.com/api/docs/guides/structured-outputs), [데이터 처리](https://developers.openai.com/api/docs/guides/your-data)
+
+### OpenAI 추출 시험 (2026-12-27)
+
+`scripts/check-openai.mjs`로 가상 `SAMPLE` 영수증의 PDF와 PNG를 보내 정답과 비교했습니다.
+
+- 구독 시작일과 종료일은 8번 모두 맞았습니다. 영수증에 없는 다운로드일은 8번 모두 지어내지 않고 `null`로 답했습니다.
+- 처음 2번은 `tool`이 `null`이었습니다. 지시문에 항목의 뜻을 적은 뒤 6번 모두 맞았습니다.
+- 그 6번 중 1번은 요금제를 `Pro (monthly)`로 적었습니다. 2단계에서 요금제를 정해진 값으로 바꾸는 코드가 필요합니다.
+- 응답 시간은 1.1~4.3초였습니다.
+- 깨끗한 영어 영수증 한 종류만 시험했습니다. 실제 영수증, 한국어 자료, 흐린 사진의 정확도는 모릅니다.
+
+확인할 점: 공통 32 MB 제한이 Box 업로드에도 적용되는지. 적용된다면 Box 한도는 50 MiB가 아닙니다.
+
+문서상 오류: 403 `connection denies all sprites by default`, 403 `endpoint not allowed`.
+
+출처: [커넥터](https://docs.fly.io/sprites/concepts/connectors.md), [생태계](https://fly.io/sprites/ecosystem/)
+
+## 긴 작업 유지
+
+Sprite 안에서 `sprite-env keep-awake --for 15m`. 한 번에 최대 1시간이고, 새 lease가 이전 것을 대체하므로 끝나기 전에 갱신합니다. 기본 유휴 제한은 30초입니다.
+
+2026-12-27 시험: 5초마다 시각을 기록하는 75초 작업(`scripts/idle-job.sh`)을 접속을 끊은 채 한 번씩 실행했습니다.
+
+| 조건 | 결과 |
+|---|---|
+| lease 없음 | 약 30초 뒤 멈춤. 다시 접속할 때까지 37초 공백, 이후 같은 프로세스가 이어서 완료 |
+| `keep-awake --for 2m` | 공백 없이 75초에 완료 |
+
+이번에는 멈췄던 프로세스가 되살아났지만, 콜드 스타트에서는 시험하지 않았습니다. 작업 상태를 DB에 저장하고 재개하는 설계는 유지합니다.
+
+출처: [수명 주기](https://docs.fly.io/sprites/concepts/lifecycle.md)
