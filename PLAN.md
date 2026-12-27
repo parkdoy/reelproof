@@ -110,7 +110,7 @@ Fly.io Sprite (공개 URL, Node.js 서비스)
         └─ Box
 ```
 
-**기술:** Node.js 22, TypeScript, Fastify, SQLite, Zod, Vitest, 서버 렌더링 HTML과 최소한의 JavaScript. 화면 프레임워크는 쓰지 않습니다.
+**기술:** Node.js 24 이상(Sprite는 26, SQLite는 내장 `node:sqlite`), TypeScript, Fastify, SQLite, Zod, Vitest, 서버 렌더링 HTML과 최소한의 JavaScript. 화면 프레임워크는 쓰지 않습니다.
 
 ### 설계에 영향을 주는 확인된 제약
 
@@ -133,11 +133,10 @@ Box·Deepgram 제한은 생태계 페이지의 요약으로 확인했습니다. 
 
 | 테이블 | 주요 필드 |
 |---|---|
-| `projects` | id, token_hash, title, commercial, platforms, region, locale, is_owner, expires_at |
+| `projects` | id, agent_token_hash, review_token_hash, title, commercial, platforms, region, locale, is_owner, video, expires_at |
 | `assets` | id, project_id, kind(video·music·voice), tool, plan, generated_at, downloaded_at, realistic, person_type, is_main_focus, remix, disclosure_exemption |
-| `evidence` | id, project_id, asset_id, type, level, file_path, sha256, extracted_json, confirmed_at |
-| `checks` | id, project_id, rule_set_version, input_hash, created_at |
-| `findings` | id, check_id, asset_id, rule_id, status, reason_code, source_url |
+| `evidence` | id, project_id, asset_id, type, state, mime, sha256, extracted_json, confirmed_json, confirmed_at |
+| `checks` | id, project_id, seq, rule_set_version, input_hash, result_json(항목별 판정), comparison_json, guidance_json, created_at |
 | `packages` | id, project_id, check_id, approved_at, sha256, stale_at |
 | `sources` | id, url, last_hash, last_checked_at, last_changed_at, state |
 | `jobs` | id, project_id, type, state, attempts, error |
@@ -150,8 +149,11 @@ Box·Deepgram 제한은 생태계 페이지의 요약으로 확인했습니다. 
 |---|---|---|
 | POST | `/v1/projects` | 프로젝트 생성, 토큰 발급 |
 | PUT | `/v1/projects/:id/video` | 영상 업로드 |
+| GET, PATCH | `/v1/projects/:id` | 현재 상태, 설정 변경 |
 | POST | `/v1/projects/:id/assets` | 구성 요소 추가 |
-| POST | `/v1/projects/:id/evidence` | 증거 업로드와 값 추출 |
+| PATCH, DELETE | `/v1/projects/:id/assets/:aid` | 답변 추가, 곡 교체 |
+| POST | `/v1/projects/:id/evidence?type=…&asset_id=…` | 증거 업로드와 값 추출. 파일 자체를 본문으로 보냄 |
+| GET, DELETE | `/v1/projects/:id/evidence/:eid` | 추출 상태 확인, 삭제 |
 | POST | `/v1/projects/:id/evidence/:eid/confirm` | 추출값 확인 (사람 전용) |
 | POST | `/v1/projects/:id/checks` | 검수 시작 |
 | GET | `/v1/projects/:id/checks/:cid` | 결과와 이전 결과 비교 |
@@ -170,7 +172,7 @@ Box·Deepgram 제한은 생태계 페이지의 요약으로 확인했습니다. 
 ```json
 {
   "status": "evidence_missing",
-  "rule_set_version": "2026.12.27-1",
+  "rule_set_version": "2026.12.27-2",
   "findings": [{
     "asset": "music_1",
     "rule_id": "SUNO-02",

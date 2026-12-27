@@ -21,7 +21,7 @@ AI 영상의 라이선스 근거와 AI 표시를 검수하고 증빙 패키지�
 
 ## 기술
 
-Node.js 22, TypeScript strict, Fastify, SQLite, Zod, Vitest, 서버 렌더링 HTML. 새 의존성은 필요한 이유가 있을 때만 추가한다.
+Node.js 24 이상(Sprite는 26), TypeScript strict, Fastify, SQLite(내장 `node:sqlite`), Zod, Vitest, 서버 렌더링 HTML. 새 의존성은 필요한 이유가 있을 때만 추가한다.
 
 사용자는 Windows에서 PowerShell을 쓴다. 사용자가 실행할 명령은 PowerShell로 적고, Sprite 안의 명령은 bash임을 표시한다.
 

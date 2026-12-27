@@ -1,0 +1,117 @@
+import { DatabaseSync } from "node:sqlite";
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS projects (
+  id TEXT PRIMARY KEY,
+  agent_token_hash TEXT NOT NULL,
+  review_token_hash TEXT NOT NULL,
+  title TEXT NOT NULL,
+  commercial INTEGER NOT NULL,
+  platforms_json TEXT NOT NULL,
+  region TEXT,
+  locale TEXT NOT NULL,
+  is_owner INTEGER NOT NULL DEFAULT 0,
+  asset_seq INTEGER NOT NULL DEFAULT 0,
+  video_json TEXT,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS assets (
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  id TEXT NOT NULL,
+  data_json TEXT NOT NULL,
+  PRIMARY KEY (project_id, id)
+) STRICT;
+CREATE TABLE IF NOT EXISTS evidence (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  asset_id TEXT,
+  type TEXT NOT NULL,
+  state TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  sha256 TEXT NOT NULL,
+  extracted_json TEXT,
+  confirmed_json TEXT,
+  confirmed_at INTEGER,
+  error TEXT,
+  created_at INTEGER NOT NULL,
+  FOREIGN KEY (project_id, asset_id) REFERENCES assets(project_id, id) ON DELETE CASCADE
+) STRICT;
+CREATE TABLE IF NOT EXISTS checks (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  seq INTEGER NOT NULL,
+  rule_set_version TEXT NOT NULL,
+  input_hash TEXT NOT NULL,
+  result_json TEXT NOT NULL,
+  comparison_json TEXT,
+  guidance_state TEXT NOT NULL,
+  guidance_json TEXT,
+  created_at INTEGER NOT NULL,
+  UNIQUE (project_id, seq)
+) STRICT;
+CREATE TABLE IF NOT EXISTS jobs (
+  id INTEGER PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
+  ref_id TEXT NOT NULL,
+  state TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  not_before INTEGER NOT NULL DEFAULT 0,
+  error TEXT
+) STRICT;
+CREATE INDEX IF NOT EXISTS jobs_state ON jobs(state, id);
+CREATE INDEX IF NOT EXISTS evidence_project ON evidence(project_id);
+`;
+
+export function openDb(file: string): DatabaseSync {
+  const db = new DatabaseSync(file);
+  // secure_delete overwrites removed rows, so deleting a project really removes its data.
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA busy_timeout = 5000;");
+  db.exec(SCHEMA);
+  return db;
+}
+
+export interface ProjectRow {
+  id: string;
+  agent_token_hash: string;
+  review_token_hash: string;
+  title: string;
+  commercial: number;
+  platforms_json: string;
+  region: string | null;
+  locale: "ko" | "en";
+  asset_seq: number;
+  video_json: string | null;
+  created_at: number;
+  expires_at: number;
+}
+
+export interface EvidenceRow {
+  id: string;
+  project_id: string;
+  asset_id: string | null;
+  type: "subscription" | "generation_record" | "download_record" | "youtube_ai_use" | "tiktok_ai_label";
+  state: "extracting" | "awaiting_confirmation" | "extraction_failed" | "confirmed";
+  mime: string;
+  size: number;
+  sha256: string;
+  extracted_json: string | null;
+  confirmed_json: string | null;
+  confirmed_at: number | null;
+  error: string | null;
+}
+
+export interface CheckRow {
+  id: string;
+  project_id: string;
+  seq: number;
+  rule_set_version: string;
+  input_hash: string;
+  result_json: string;
+  comparison_json: string | null;
+  guidance_state: "pending" | "ready" | "not_needed";
+  guidance_json: string | null;
+  created_at: number;
+}

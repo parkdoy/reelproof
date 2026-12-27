@@ -7,7 +7,7 @@ import youtube from "./data/youtube.json" with { type: "json" };
 import { type Finding, Rule } from "./schema.js";
 
 /** Change this whenever a rule, message or condition changes. */
-export const RULE_SET_VERSION = "2026.12.27-1";
+export const RULE_SET_VERSION = "2026.12.27-2";
 
 export const rules: readonly Rule[] = z.array(Rule).parse([...suno, ...eleven, ...runway, ...youtube, ...tiktok]);
 
