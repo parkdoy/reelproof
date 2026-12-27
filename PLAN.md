@@ -101,7 +101,7 @@ reelproof-<project>-v<n>.zip
 Fly.io Sprite (공개 URL, Node.js 서비스)
  ├─ API와 작업 큐 ── SQLite, 로컬 파일
  ├─ ffprobe / ffmpeg ── 길이 확인, 음성 추출
- ├─ 규칙 엔진 ── rules/*.json (순수 함수, LLM 없음)
+ ├─ 규칙 엔진 ── src/rules/data/*.json (순수 함수, LLM 없음)
  ├─ 검수 에이전트 ── 자료 추출, 질문, 수정 제안
  └─ 일일 Automation ── 약관 변경 감지
         │  Sprites 커넥터 게이트웨이 (키가 Sprite에 들어오지 않음)
@@ -134,7 +134,7 @@ Box·Deepgram 제한은 생태계 페이지의 요약으로 확인했습니다. 
 | 테이블 | 주요 필드 |
 |---|---|
 | `projects` | id, token_hash, title, commercial, platforms, region, locale, is_owner, expires_at |
-| `assets` | id, project_id, kind(video·music·voice), tool, plan, generated_at, downloaded_at, realistic, person_type, is_main_focus, is_remix |
+| `assets` | id, project_id, kind(video·music·voice), tool, plan, generated_at, downloaded_at, realistic, person_type, is_main_focus, remix, disclosure_exemption |
 | `evidence` | id, project_id, asset_id, type, level, file_path, sha256, extracted_json, confirmed_at |
 | `checks` | id, project_id, rule_set_version, input_hash, created_at |
 | `findings` | id, check_id, asset_id, rule_id, status, reason_code, source_url |
@@ -170,7 +170,7 @@ Box·Deepgram 제한은 생태계 페이지의 요약으로 확인했습니다. 
 ```json
 {
   "status": "evidence_missing",
-  "rule_set_version": "2026.12.26-1",
+  "rule_set_version": "2026.12.27-1",
   "findings": [{
     "asset": "music_1",
     "rule_id": "SUNO-02",
