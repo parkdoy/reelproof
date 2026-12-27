@@ -1,23 +1,27 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { mkdirSync } from "node:fs";
-import { rename } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import type { Readable } from "node:stream";
 import { z } from "zod";
 import { advise, EvidenceValues, extractEvidence, fallbackGuidance, openProblems, toRuleEvidence, withOffset } from "./agent.js";
-import { type CheckRow, type EvidenceRow, openDb, type ProjectRow } from "./db.js";
+import { type CheckRow, type EvidenceRow, openDb, type PackageRow, type ProjectRow } from "./db.js";
 import { HttpError } from "./errors.js";
 import { discard, EVIDENCE_LIMIT, ffprobe, MAX_SECONDS, type Probe, ProjectFiles, sniff, VIDEO_LIMIT } from "./files.js";
 import type { Model } from "./model.js";
+import { buildPackage, type Manifest } from "./package.js";
 import { Queue, type QueueOptions } from "./queue.js";
 import { RULE_SET_VERSION } from "./rules/catalog.js";
 import { checkProject } from "./rules/check.js";
 import { compareChecks } from "./rules/compare.js";
 import { Asset, type CheckResult, Platform, ProjectInput } from "./rules/schema.js";
+import { openSigner, type Signer } from "./signing.js";
 
 const LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
-const LIMITS = { assets: 20, evidence: 30, checks: 50 };
+const LIMITS = { assets: 20, evidence: 30, checks: 50, packages: 20 };
+// Leaves room under Box's 50 MiB upload limit.
+const PACKAGE_EVIDENCE_LIMIT = 45 * 1024 * 1024;
 
 const ProjectSettings = z.strictObject({
   title: z.string().trim().min(1).max(120),
@@ -38,6 +42,14 @@ const ConfirmBody = z.strictObject({
   values: EvidenceValues,
   /** The zone the document's dates are shown in, if the person knows it. */
   utc_offset: z.string().regex(/^(?:Z|[+-](?:0\d|1[0-4]):[0-5]\d)$/).nullable().default(null),
+});
+
+const PackageBody = z.strictObject({ check_id: z.string() });
+
+const ApproveBody = z.strictObject({
+  evidence_ids: z.array(z.string()).max(LIMITS.evidence),
+  /** Must be true to issue a package whose status is not evidence_present. */
+  accept_open_items: z.boolean().default(false),
 });
 
 const Patch = z.record(z.string(), z.unknown());
@@ -65,11 +77,13 @@ export class Service {
   private readonly queue: Queue;
   private readonly now: () => number;
   private readonly probe: Probe;
+  readonly signer: Signer;
 
   constructor(private readonly options: ServiceOptions) {
     mkdirSync(options.dataDir, { recursive: true });
     this.db = openDb(join(options.dataDir, "reelproof.db"));
     this.files = new ProjectFiles(options.dataDir);
+    this.signer = openSigner(options.dataDir);
     this.now = options.now ?? Date.now;
     this.probe = options.probe ?? ffprobe;
     this.queue = new Queue(
@@ -153,6 +167,7 @@ export class Service {
       video: project.video_json ? JSON.parse(project.video_json) : null,
       assets: this.assets(project.id),
       evidence: this.evidenceRows(project.id).map((row) => this.describeEvidence(row)),
+      packages: this.packageRows(project.id).map((row) => this.describePackage(project, row)),
       latest_check: latest ? { id: latest.id, status: (JSON.parse(latest.result_json) as CheckResult).status } : null,
       expires_at: new Date(project.expires_at).toISOString(),
     };
@@ -260,6 +275,13 @@ export class Service {
     return this.describeEvidence(this.evidence(project.id, evidenceId));
   }
 
+  /** The original file, so a person can compare it with the extracted values. */
+  evidenceFile(project: ProjectRow, scope: Scope, evidenceId: string) {
+    if (scope !== "review") throw new HttpError(403, "human_review_required", "Files can only be opened through the review link.");
+    const row = this.evidence(project.id, evidenceId);
+    return { path: this.files.evidence(project.id, row.id), mime: row.mime, size: row.size };
+  }
+
   confirmEvidence(project: ProjectRow, scope: Scope, evidenceId: string, body: unknown) {
     if (scope !== "review") throw new HttpError(403, "human_review_required", "Values can only be confirmed through the review link.");
     const row = this.evidence(project.id, evidenceId);
@@ -282,19 +304,11 @@ export class Service {
   runCheck(project: ProjectRow) {
     const assets = this.assets(project.id);
     if (assets.length === 0) throw new HttpError(409, "no_assets", "Add at least one asset before checking.");
-    const settings = this.settings(project);
-    const input = ProjectInput.parse({
-      commercial: settings.commercial,
-      platforms: [...settings.platforms].sort(),
-      region: settings.region,
-      assets,
-      evidence: this.evidenceRows(project.id).flatMap((row) => toRuleEvidence(row) ?? []),
-    });
     const previous = this.db.prepare("SELECT * FROM checks WHERE project_id = ? ORDER BY seq DESC LIMIT 1").get(project.id) as unknown as CheckRow | undefined;
     const seq = (previous?.seq ?? 0) + 1;
     if (seq > LIMITS.checks) throw new HttpError(409, "too_many_checks", `A project can be checked ${LIMITS.checks} times.`);
 
-    const result = checkProject(input);
+    const result = checkProject(this.ruleInput(project));
     const comparison = previous ? compareChecks(JSON.parse(previous.result_json), result, assets.map((asset) => asset.id)) : null;
     const id = newId("chk");
     const problems = openProblems(result).length > 0;
@@ -304,7 +318,7 @@ export class Service {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
-        id, project.id, seq, RULE_SET_VERSION, sha256(JSON.stringify(input)), JSON.stringify(result),
+        id, project.id, seq, RULE_SET_VERSION, this.inputHash(project), JSON.stringify(result),
         comparison && JSON.stringify(comparison), problems ? "pending" : "not_needed", this.now(),
       );
     if (problems) this.queue.add(project.id, "advise", id);
@@ -312,8 +326,7 @@ export class Service {
   }
 
   getCheck(project: ProjectRow, checkId: string) {
-    const row = this.db.prepare("SELECT * FROM checks WHERE project_id = ? AND id = ?").get(project.id, checkId) as unknown as CheckRow | undefined;
-    if (!row) throw new HttpError(404, "check_not_found", "No such check.");
+    const row = this.checkRow(project.id, checkId);
     return {
       id: row.id,
       number: row.seq,
@@ -321,10 +334,139 @@ export class Service {
       comparison: row.comparison_json ? JSON.parse(row.comparison_json) : null,
       guidance_state: row.guidance_state,
       guidance: row.guidance_json ? JSON.parse(row.guidance_json) : null,
+      /** False once an answer, a file or a rule has changed. */
+      current: this.isCurrent(project, row),
       /** Files that did not count because nobody has confirmed their values yet. */
       unconfirmed_evidence: this.evidenceRows(project.id).filter((item) => item.state !== "confirmed").map((item) => item.id),
       created_at: new Date(row.created_at).toISOString(),
     };
+  }
+
+  private ruleInput(project: ProjectRow): ProjectInput {
+    const settings = this.settings(project);
+    return ProjectInput.parse({
+      commercial: settings.commercial,
+      platforms: [...settings.platforms].sort(),
+      region: settings.region,
+      assets: this.assets(project.id),
+      evidence: this.evidenceRows(project.id).flatMap((row) => toRuleEvidence(row) ?? []),
+    });
+  }
+
+  private inputHash(project: ProjectRow): string {
+    return sha256(JSON.stringify(this.ruleInput(project)));
+  }
+
+  private isCurrent(project: ProjectRow, check: CheckRow): boolean {
+    return check.rule_set_version === RULE_SET_VERSION && check.input_hash === this.inputHash(project);
+  }
+
+  // --- packages ---
+
+  /** An agent may ask for a package. Only a person can approve it. */
+  requestPackage(project: ProjectRow, body: unknown) {
+    const { check_id } = PackageBody.parse(body);
+    const check = this.checkRow(project.id, check_id);
+    if (!project.video_json) throw new HttpError(409, "no_video", "Upload the video before making a package.");
+    if (!this.isCurrent(project, check)) throw new HttpError(409, "check_outdated", "Something changed after this check. Run a new one.");
+    const rows = this.packageRows(project.id);
+    const waiting = rows.find((row) => row.check_id === check_id && row.state === "awaiting_approval");
+    if (waiting) return this.describePackage(project, waiting);
+    if (rows.length >= LIMITS.packages) throw new HttpError(409, "too_many_packages", `A project can have ${LIMITS.packages} packages.`);
+    const id = newId("pkg");
+    this.db
+      .prepare("INSERT INTO packages (id, project_id, check_id, state, created_at) VALUES (?, ?, ?, 'awaiting_approval', ?)")
+      .run(id, project.id, check_id, this.now());
+    return this.getPackage(project, id);
+  }
+
+  async approvePackage(project: ProjectRow, scope: Scope, packageId: string, body: unknown) {
+    if (scope !== "review") throw new HttpError(403, "human_review_required", "Packages can only be approved through the review link.");
+    const { evidence_ids, accept_open_items } = ApproveBody.parse(body);
+    const row = this.packageRow(project.id, packageId);
+    if (row.state === "ready") throw new HttpError(409, "already_approved", "This package has already been approved.");
+    const check = this.checkRow(project.id, row.check_id);
+    if (!project.video_json) throw new HttpError(409, "no_video", "Upload the video before making a package.");
+    if (!this.isCurrent(project, check)) throw new HttpError(409, "check_outdated", "Something changed after this check. Run a new one.");
+    const result = JSON.parse(check.result_json) as CheckResult;
+    if (result.status !== "evidence_present" && !accept_open_items) {
+      throw new HttpError(409, "open_items", "This check still has open items. Accept them to continue.");
+    }
+
+    const confirmed = this.evidenceRows(project.id).filter((item) => item.state === "confirmed");
+    const wanted = new Set(evidence_ids);
+    const chosen = confirmed.filter((item) => wanted.has(item.id));
+    if (chosen.length !== wanted.size) throw new HttpError(400, "unknown_evidence", "Only confirmed evidence can be included.");
+    if (chosen.reduce((sum, item) => sum + item.size, 0) > PACKAGE_EVIDENCE_LIMIT) {
+      throw new HttpError(413, "package_too_large", "The chosen files add up to more than 45 MiB.");
+    }
+    const settings = this.settings(project);
+    const video = JSON.parse(project.video_json) as Manifest["video"];
+    const assets = this.assets(project.id);
+    const data = new Map<string, Buffer>();
+    for (const item of chosen) {
+      const file = await readFile(this.files.evidence(project.id, item.id));
+      if (createHash("sha256").update(file).digest("hex") !== item.sha256) throw new Error("stored evidence does not match its hash");
+      data.set(item.id, file);
+    }
+
+    const approvedAt = new Date(this.now());
+    const zip = buildPackage(
+      {
+        id: packageId, project: settings, video, assets, result, approvedAt,
+        evidence: confirmed.map((item) => ({ row: item, data: data.get(item.id) ?? null })),
+      },
+      this.signer,
+    );
+    await this.mustExist(project.id);
+    const temporary = `${this.files.package(project.id, packageId)}.${randomUUID()}.part`;
+    await writeFile(temporary, zip, { flag: "wx" });
+    const saved = this.db
+      .prepare("UPDATE packages SET state = 'ready', video_sha256 = ?, sha256 = ?, size = ?, approved_at = ? WHERE id = ? AND state = 'awaiting_approval'")
+      .run(video.sha256, createHash("sha256").update(zip).digest("hex"), zip.length, approvedAt.getTime(), packageId);
+    if (saved.changes !== 1) {
+      await discard(temporary);
+      await this.mustExist(project.id);
+      throw new HttpError(409, "already_approved", "This package has already been approved.");
+    }
+    await rename(temporary, this.files.package(project.id, packageId));
+    return this.getPackage(project, packageId);
+  }
+
+  getPackage(project: ProjectRow, packageId: string) {
+    return this.describePackage(project, this.packageRow(project.id, packageId));
+  }
+
+  packageFile(project: ProjectRow, packageId: string) {
+    const row = this.packageRow(project.id, packageId);
+    if (row.state !== "ready") throw new HttpError(409, "not_approved", "A person has to approve this package first.");
+    return { path: this.files.package(project.id, packageId), size: row.size! };
+  }
+
+  private describePackage(project: ProjectRow, row: PackageRow) {
+    const check = this.checkRow(project.id, row.check_id);
+    const videoNow = project.video_json ? (JSON.parse(project.video_json) as Manifest["video"]).sha256 : null;
+    return {
+      id: row.id,
+      check_id: row.check_id,
+      state: row.state,
+      status: (JSON.parse(check.result_json) as CheckResult).status,
+      /** The project has changed since, so this no longer describes it. */
+      stale: !this.isCurrent(project, check) || (row.state === "ready" && row.video_sha256 !== videoNow),
+      sha256: row.sha256,
+      size: row.size,
+      approved_at: row.approved_at ? new Date(row.approved_at).toISOString() : null,
+    };
+  }
+
+  private packageRows(projectId: string): PackageRow[] {
+    return this.db.prepare("SELECT * FROM packages WHERE project_id = ? ORDER BY rowid").all(projectId) as unknown as PackageRow[];
+  }
+
+  private packageRow(projectId: string, packageId: string): PackageRow {
+    const row = this.packageRows(projectId).find((item) => item.id === packageId);
+    if (!row) throw new HttpError(404, "package_not_found", "No such package.");
+    return row;
   }
 
   // --- jobs ---
@@ -396,6 +538,12 @@ export class Service {
     const asset = this.assets(projectId).find((item) => item.id === assetId);
     if (!asset) throw new HttpError(404, "asset_not_found", "No such asset.");
     return asset;
+  }
+
+  private checkRow(projectId: string, checkId: string): CheckRow {
+    const row = this.db.prepare("SELECT * FROM checks WHERE project_id = ? AND id = ?").get(projectId, checkId) as unknown as CheckRow | undefined;
+    if (!row) throw new HttpError(404, "check_not_found", "No such check.");
+    return row;
   }
 
   private evidenceRows(projectId: string): EvidenceRow[] {

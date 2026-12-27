@@ -1,9 +1,11 @@
+import { createReadStream } from "node:fs";
 import type { Readable } from "node:stream";
 import Fastify, { type FastifyInstance, type FastifyRequest } from "fastify";
 import { ZodError } from "zod";
 import { HttpError } from "./errors.js";
 import { RULE_SET_VERSION, rules } from "./rules/catalog.js";
 import { Service, type ServiceOptions } from "./service.js";
+import { registerPages } from "./web.js";
 
 export interface AppOptions extends ServiceOptions {
   logger?: boolean;
@@ -48,6 +50,8 @@ export function buildApp(options: AppOptions): FastifyInstance {
   app.get("/health", async () => ({ status: "ok" }));
   app.get("/v1/rules", async () => ({ rule_set_version: RULE_SET_VERSION, rules }));
 
+  app.get("/v1/signing-key", async (_request, reply) => reply.type("application/x-pem-file").send(service.signer.publicKeyPem));
+
   app.post("/v1/projects", async (request, reply) => reply.code(201).send(service.createProject(request.body)));
   app.get("/v1/projects/:id", async (request) => service.describe(open(request).project));
   app.patch("/v1/projects/:id", async (request) => service.updateProject(open(request).project, request.body));
@@ -73,6 +77,13 @@ export function buildApp(options: AppOptions): FastifyInstance {
     return reply.code(202).send(await service.addEvidence(project, request.query, ...upload(request)));
   });
   app.get("/v1/projects/:id/evidence/:item", async (request) => service.getEvidence(open(request).project, item(request)));
+  app.get("/v1/projects/:id/evidence/:item/file", async (request, reply) => {
+    const { project, scope } = open(request);
+    const file = service.evidenceFile(project, scope, item(request));
+    return reply
+      .headers({ "content-type": file.mime, "content-length": file.size, "content-disposition": "attachment", "content-security-policy": "sandbox; default-src 'none'" })
+      .send(createReadStream(file.path));
+  });
   app.post("/v1/projects/:id/evidence/:item/confirm", async (request) => {
     const { project, scope } = open(request);
     return service.confirmEvidence(project, scope, item(request), request.body);
@@ -84,6 +95,21 @@ export function buildApp(options: AppOptions): FastifyInstance {
 
   app.post("/v1/projects/:id/checks", async (request, reply) => reply.code(201).send(service.runCheck(open(request).project)));
   app.get("/v1/projects/:id/checks/:item", async (request) => service.getCheck(open(request).project, item(request)));
+
+  app.post("/v1/projects/:id/packages", async (request, reply) => reply.code(201).send(service.requestPackage(open(request).project, request.body)));
+  app.get("/v1/projects/:id/packages/:item", async (request) => service.getPackage(open(request).project, item(request)));
+  app.post("/v1/projects/:id/packages/:item/approve", async (request) => {
+    const { project, scope } = open(request);
+    return service.approvePackage(project, scope, item(request), request.body);
+  });
+  app.get("/v1/projects/:id/packages/:item/file", async (request, reply) => {
+    const file = service.packageFile(open(request).project, item(request));
+    return reply
+      .headers({ "content-type": "application/zip", "content-length": file.size, "content-disposition": `attachment; filename="reelproof-${item(request).slice(4, 12)}.zip"` })
+      .send(createReadStream(file.path));
+  });
+
+  registerPages(app);
 
   let purge: NodeJS.Timeout | undefined;
   app.addHook("onReady", async () => {

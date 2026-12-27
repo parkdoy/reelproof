@@ -51,6 +51,17 @@ CREATE TABLE IF NOT EXISTS checks (
   created_at INTEGER NOT NULL,
   UNIQUE (project_id, seq)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS packages (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  check_id TEXT NOT NULL REFERENCES checks(id) ON DELETE CASCADE,
+  state TEXT NOT NULL,
+  video_sha256 TEXT,
+  sha256 TEXT,
+  size INTEGER,
+  approved_at INTEGER,
+  created_at INTEGER NOT NULL
+) STRICT;
 CREATE TABLE IF NOT EXISTS jobs (
   id INTEGER PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -101,6 +112,17 @@ export interface EvidenceRow {
   confirmed_json: string | null;
   confirmed_at: number | null;
   error: string | null;
+}
+
+export interface PackageRow {
+  id: string;
+  project_id: string;
+  check_id: string;
+  state: "awaiting_approval" | "ready";
+  video_sha256: string | null;
+  sha256: string | null;
+  size: number | null;
+  approved_at: number | null;
 }
 
 export interface CheckRow {

@@ -110,7 +110,7 @@ Fly.io Sprite (공개 URL, Node.js 서비스)
         └─ Box
 ```
 
-**기술:** Node.js 24 이상(Sprite는 26, SQLite는 내장 `node:sqlite`), TypeScript, Fastify, SQLite, Zod, Vitest, 서버 렌더링 HTML과 최소한의 JavaScript. 화면 프레임워크는 쓰지 않습니다.
+**기술:** Node.js 24 이상(Sprite는 26, SQLite는 내장 `node:sqlite`), TypeScript, Fastify, SQLite, Zod, Vitest, 정적 HTML과 의존성 없는 브라우저 JavaScript. 승인 토큰이 주소의 `#` 뒤에 있어 서버가 볼 수 없으므로, 화면은 서버에서 그리지 않고 브라우저가 API를 불러 그립니다. 화면 프레임워크는 쓰지 않습니다.
 
 ### 설계에 영향을 주는 확인된 제약
 
@@ -137,7 +137,7 @@ Box·Deepgram 제한은 생태계 페이지의 요약으로 확인했습니다. 
 | `assets` | id, project_id, kind(video·music·voice), tool, plan, generated_at, downloaded_at, realistic, person_type, is_main_focus, remix, disclosure_exemption |
 | `evidence` | id, project_id, asset_id, type, state, mime, sha256, extracted_json, confirmed_json, confirmed_at |
 | `checks` | id, project_id, seq, rule_set_version, input_hash, result_json(항목별 판정), comparison_json, guidance_json, created_at |
-| `packages` | id, project_id, check_id, approved_at, sha256, stale_at |
+| `packages` | id, project_id, check_id, state, video_sha256, sha256, size, approved_at (낡음 여부는 조회할 때 계산) |
 | `sources` | id, url, last_hash, last_checked_at, last_changed_at, state |
 | `jobs` | id, project_id, type, state, attempts, error |
 
@@ -159,7 +159,10 @@ Box·Deepgram 제한은 생태계 페이지의 요약으로 확인했습니다. 
 | GET | `/v1/projects/:id/checks/:cid` | 결과와 이전 결과 비교 |
 | POST | `/v1/projects/:id/captions` | 자막 생성 |
 | POST | `/v1/projects/:id/packages` | 패키지 승인 요청 |
-| GET | `/v1/projects/:id/packages/:pid` | 상태, 다운로드 |
+| GET | `/v1/projects/:id/packages/:pid` | 상태, 낡음 여부 |
+| POST | `/v1/projects/:id/packages/:pid/approve` | 승인과 발급(승인 링크 전용) |
+| GET | `/v1/projects/:id/packages/:pid/file` | ZIP 다운로드 |
+| GET | `/v1/signing-key` | 서명 확인용 공개 키 |
 | DELETE | `/v1/projects/:id` | 모든 자료 삭제 |
 | GET | `/v1/rules` | 현재 규칙과 출처 |
 

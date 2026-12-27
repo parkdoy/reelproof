@@ -34,6 +34,11 @@ export class ProjectFiles {
     return join(this.dir(projectId), evidenceId);
   }
 
+  package(projectId: string, packageId: string): string {
+    if (!/^pkg_[a-f0-9]{32}$/.test(packageId)) throw new Error("bad package id");
+    return join(this.dir(projectId), `${packageId}.zip`);
+  }
+
   async removeProject(projectId: string): Promise<void> {
     await rm(this.dir(projectId), { recursive: true, force: true });
   }

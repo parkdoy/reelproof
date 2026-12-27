@@ -32,6 +32,15 @@ afterEach(async () => {
 const receipt = { ...blank, tool: "Suno", plan: "Pro", period_start: "2026-10-05", period_end: "2026-11-05" };
 const song = { kind: "music", tool: "Suno", plan: "Pro", remix: "none" };
 
+test("the model is not told the tool's name for a platform's rule", async () => {
+  const client = await Client.create(app, { commercial: false, platforms: ["youtube"] });
+  await client.call("POST", "/assets", { ...song, is_main_focus: true });
+  await client.check();
+  const sent = JSON.stringify(model.calls.at(-1)!.content);
+  expect(sent).toContain('rule_owner\\":\\"YouTube');
+  expect(sent).not.toContain("Suno");
+});
+
 test("the whole flow: missing evidence, then fixed, then evidence_present", async () => {
   const client = await Client.create(app);
   expect((await client.file("PUT", "/video", mp4, "video/mp4")).json()).toMatchObject({ seconds: 12, size: mp4.length });
@@ -60,6 +69,7 @@ test("the whole flow: missing evidence, then fixed, then evidence_present", asyn
   expect(second.findings.map((x: any) => `${x.rule_id}/${x.reason_code}`)).toEqual(["SUNO-02/downloaded_outside_paid_period"]);
   expect(second.comparison.new_problems[0].previous_reason_code).toBe("document_required");
   expect(second.guidance).toMatchObject({ source: "model", rule_id: "SUNO-02", action: "replace_asset" });
+  expect(JSON.stringify(model.calls.at(-1)!.content)).toContain('rule_owner\\":\\"Suno');
 
   await client.call("DELETE", `/evidence/${late.id}`);
   model.extract = () => ({ ...blank, tool: "Suno", downloaded_at: "2026-10-12" });
@@ -83,6 +93,7 @@ describe("access", () => {
       ["GET", ""], ["PATCH", ""], ["DELETE", ""], ["PUT", "/video"], ["POST", "/assets"], ["PATCH", `/assets/${asset}`],
       ["DELETE", `/assets/${asset}`], ["POST", "/evidence?type=subscription"], ["GET", `/evidence/${evidence}`],
       ["POST", `/evidence/${evidence}/confirm`], ["DELETE", `/evidence/${evidence}`], ["POST", "/checks"], ["GET", `/checks/${check}`],
+      ["GET", `/evidence/${evidence}/file`], ["POST", "/packages"], ["GET", "/packages/pkg_x"], ["POST", "/packages/pkg_x/approve"], ["GET", "/packages/pkg_x/file"],
     ] as const;
     for (const [method, path] of routes) {
       for (const token of [other.token, other.reviewToken, `rpa_${"x".repeat(43)}`]) {
