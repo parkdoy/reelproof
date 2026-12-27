@@ -163,3 +163,33 @@ cd /home/sprite/reelproof
 DATA_DIR=/home/sprite/reelproof-data node dist/monitor-cli.js --sample change
 DATA_DIR=/home/sprite/reelproof-data node dist/monitor-cli.js --sample restore
 ```
+
+## 공개 준비 (2026-12-27)
+
+**방문자 구분:** 문서상 플랫폼은 외부 요청에 `x-sprite-id`를 넣고, 호출자가 보낸 같은 헤더는 버립니다. 이 헤더가 없으면 로그인한 운영자의 터널로 보고 제한하지 않습니다. 방문자 IP 헤더는 [서비스 문서](https://docs.fly.io/sprites/concepts/services.md)에서 찾지 못했습니다. `CLIENT_IP_HEADER`를 정하기 전에는 모든 외부 방문자가 하루 3건을 함께 씁니다.
+
+**공개 직후 확인할 것 (하나라도 실패하면 바로 비공개로 되돌림):**
+
+1. 외부 요청에 `x-sprite-id`가 있는지, 위조한 값과 빈 값이 버려지는지
+2. IP 헤더 이름과, 위조한 값을 보냈을 때 플랫폼 값이 이기는지. 확인한 이름을 `CLIENT_IP_HEADER`에 넣기
+3. 네 번째 등록이 429인지
+4. 로그인 기록이 없는 브라우저에서 등록부터 ZIP까지, 외부 MCP 클라이언트 연결
+
+**숫자 보기** (Sprite 안, bash): 제목에 `SAMPLE`이 있거나 터널로 만든 프로젝트는 빠집니다. 재사용은 같은 브라우저에서 전에 등록한 적이 있는지로만 세므로, 사람 수가 아니라 횟수입니다.
+
+```bash
+cd /home/sprite/reelproof && DATA_DIR=/home/sprite/reelproof-data node dist/stats-cli.js
+```
+
+**체크포인트:** 데이터 폴더 전체와 서명 키가 들어갑니다. 외부 자료가 들어온 뒤에 만들면 삭제한 자료가 체크포인트에 남으므로, 공개 전에만 만듭니다. 복원하면 그 뒤의 자료가 사라집니다.
+
+### PLAN.md 14장 완료 정의
+
+| 항목 | 결과 | 근거 |
+|---|---|---|
+| 규칙별 충족·미충족·검토 필요 테스트 | 통과 | `rules.test.ts`. 선언한 모든 사유가 시험에 나오는지도 검사 |
+| 같은 입력과 규칙 버전은 같은 판정 | 통과 | 판정은 시계, 네트워크, 모델을 쓰지 않는 순수 함수 |
+| 다른 토큰으로 접근 불가 | 통과 | 모든 프로젝트 경로와 MCP 도구를 시험 |
+| 재시작 뒤 작업이 이어지거나 실패 | 통과 | Sprite에서 서버를 강제 종료하는 `e2e.mjs` |
+| 삭제하면 DB와 파일이 지워짐 | 통과 | 자동 테스트와 화면에서 확인. Box는 아직 없음 |
+| 새 브라우저와 휴대폰 크기 | 일부 통과 | 저장 정보를 지운 브라우저, 375px, 비공개 터널로 확인. 공개 주소로는 미확인 |

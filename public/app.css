@@ -48,7 +48,7 @@ form > * { width: 100%; max-width: 560px; }
 fieldset { border: 0; }
 label, legend { font-weight: 700; }
 .hint { display: block; font-weight: 400; color: var(--quiet); font-size: 15px; }
-input[type="text"], input[type="date"], input[type="time"], select { width: 100%; font: inherit; color: inherit; background: #fff; border: 1.5px solid #6d8696; border-radius: 4px; padding: 9px 12px; min-height: 46px; margin-top: 6px; }
+input[type="text"], input[type="number"], input[type="date"], input[type="time"], select { width: 100%; font: inherit; color: inherit; background: #fff; border: 1.5px solid #6d8696; border-radius: 4px; padding: 9px 12px; min-height: 46px; margin-top: 6px; }
 .choices { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .choices label { position: relative; font-weight: 500; }
 .choices input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
@@ -137,6 +137,9 @@ input[type="text"], input[type="date"], input[type="time"], select { width: 100%
 .resolved .was { text-decoration: line-through; color: var(--quiet); }
 
 .foot { margin-top: 40px; border-top: 1.5px solid var(--line); padding-top: 16px; }
+.bottom { width: min(1080px, 100% - 40px); margin-inline: auto; padding: 24px 0 40px; font-size: 15px; }
+.bottom a { display: inline-block; padding: 10px 0; }
+.plain-list { display: grid; gap: 8px; padding-left: 20px; list-style: disc; max-width: 44em; }
 dialog { border: 0; border-radius: 4px; padding: 28px; max-width: 440px; color: var(--ink); }
 dialog::backdrop { background: #17324ab3; }
 dialog p { margin-bottom: 20px; }
@@ -144,7 +147,7 @@ summary { cursor: pointer; font-weight: 700; padding: 8px 0; }
 
 @media (max-width: 720px) {
   body { font-size: 16px; }
-  .top, main { width: calc(100% - 32px); }
+  .top, main, .bottom { width: calc(100% - 32px); }
   .top { padding: 12px 0; }
   .hero { padding: 12px 0 24px; }
   .hero > p { font-size: 17px; }

@@ -20,6 +20,8 @@ export interface ModelRequest<T> {
   content: ModelContent[];
   schema: z.ZodType<T>;
   signal: AbortSignal;
+  /** Told how many tokens the call used, including calls whose answer was not usable. */
+  onUsage?: (tokens: number) => void;
 }
 
 /** The only way this app talks to a model: fixed JSON in return, no tools. */
@@ -29,6 +31,7 @@ export interface Model {
 
 const ResponseBody = z.object({
   status: z.string().optional(),
+  usage: z.object({ total_tokens: z.number() }).nullish(),
   output: z.array(z.object({ content: z.array(z.object({ type: z.string(), text: z.string().optional() })).optional() })),
 });
 
@@ -65,6 +68,7 @@ export function openAiModel(connectionId: string | undefined, model: string): Mo
       }
       try {
         const body = ResponseBody.parse(JSON.parse(text));
+        if (body.usage) request.onUsage?.(body.usage.total_tokens);
         const output = body.output.flatMap((item) => item.content ?? []).find((part) => part.type === "output_text")?.text;
         return request.schema.parse(JSON.parse(output ?? ""));
       } catch {

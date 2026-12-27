@@ -22,7 +22,7 @@ export function registerPages(app: FastifyInstance): void {
   });
 
   const page = read("/index.html");
-  for (const url of ["/", "/review/:id"]) {
+  for (const url of ["/", "/privacy", "/review/:id"]) {
     app.get(url, async (_request, reply) => reply.type("text/html; charset=utf-8").header("cache-control", "no-cache").send(page));
   }
   for (const [name, type] of Object.entries(FILES)) {

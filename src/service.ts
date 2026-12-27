@@ -17,10 +17,11 @@ import { RULE_SET_VERSION } from "./rules/catalog.js";
 import { applyChangedSources, checkProject } from "./rules/check.js";
 import { compareChecks } from "./rules/compare.js";
 import { Asset, type CheckResult, Platform, ProjectInput } from "./rules/schema.js";
+import { DEFAULT_LIMITS, Usage, type UsageLimits, type Visitor } from "./usage.js";
 import { openSigner, type Signer } from "./signing.js";
 
 const LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
-const LIMITS = { assets: 20, evidence: 30, checks: 50, packages: 20 };
+const LIMITS = { assets: 20, evidence: 30, uploads: 60, checks: 50, packages: 20 };
 // Leaves room under Box's 50 MiB upload limit.
 const PACKAGE_EVIDENCE_LIMIT = 45 * 1024 * 1024;
 
@@ -53,6 +54,16 @@ export const ApproveBody = z.strictObject({
   accept_open_items: z.boolean().default(false),
 });
 
+export const OpinionBody = z.strictObject({
+  would_pay: z.boolean(),
+  /** What the person would pay for one package. An opinion, not an order. */
+  price: z.number().min(0).max(10_000_000).nullable().default(null),
+  currency: z.enum(["KRW", "USD"]).nullable().default(null),
+});
+
+/** Set by the browser if it has started a project before. It says nothing about who. */
+export const CreateBody = ProjectSettings.extend({ returning: z.boolean().default(false) });
+
 const Patch = z.record(z.string(), z.unknown());
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -69,6 +80,7 @@ export interface ServiceOptions {
   probe?: Probe;
   now?: () => number;
   queue?: QueueOptions;
+  limits?: Partial<UsageLimits>;
 }
 
 /** Everything the REST API does. The MCP server calls the same methods. */
@@ -79,6 +91,8 @@ export class Service {
   private readonly now: () => number;
   private readonly probe: Probe;
   readonly signer: Signer;
+  readonly usage: Usage;
+  private readonly model: Model;
 
   constructor(private readonly options: ServiceOptions) {
     mkdirSync(options.dataDir, { recursive: true });
@@ -87,6 +101,8 @@ export class Service {
     this.signer = openSigner(options.dataDir);
     this.now = options.now ?? Date.now;
     this.probe = options.probe ?? ffprobe;
+    this.usage = new Usage(this.db, options.dataDir, this.now, { ...DEFAULT_LIMITS, ...options.limits });
+    this.model = this.usage.budgeted(options.model);
     this.queue = new Queue(
       this.db,
       {
@@ -128,21 +144,27 @@ export class Service {
 
   // --- projects ---
 
-  createProject(body: unknown) {
-    const settings = ProjectSettings.parse(body);
+  createProject(body: unknown, visitor: Visitor) {
+    const { returning, ...settings } = CreateBody.parse(body);
+    this.usage.takeProject(visitor);
+    const counted = visitor !== null && !/sample/i.test(settings.title);
     const id = newId("prj");
     const token = newToken("rpa");
     const reviewToken = newToken("rpr");
     const created = this.now();
     this.db
       .prepare(
-        `INSERT INTO projects (id, agent_token_hash, review_token_hash, title, commercial, platforms_json, region, locale, created_at, expires_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO projects (id, agent_token_hash, review_token_hash, title, commercial, platforms_json, region, locale, created_at, expires_at, counted)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id, sha256(token), sha256(reviewToken), settings.title, Number(settings.commercial), JSON.stringify(settings.platforms),
-        settings.region, settings.locale, created, created + LIFETIME_MS,
+        settings.region, settings.locale, created, created + LIFETIME_MS, Number(counted),
       );
+    if (counted) {
+      this.usage.count("projects");
+      if (returning) this.usage.count("returning");
+    }
     return {
       id,
       token,
@@ -170,8 +192,21 @@ export class Service {
       evidence: this.evidenceRows(project.id).map((row) => this.describeEvidence(row)),
       packages: this.packageRows(project.id).map((row) => this.describePackage(project, row)),
       latest_check: latest ? { id: latest.id, status: this.resultNow(latest).status } : null,
+      opinion_given: project.opinion_given === 1,
       expires_at: new Date(project.expires_at).toISOString(),
     };
+  }
+
+  /** Kept apart from the project, so an answer cannot be traced back to it. */
+  giveOpinion(project: ProjectRow, scope: Scope, body: unknown): void {
+    if (scope !== "review") throw new HttpError(403, "human_review_required", "Only a person can answer this, through the review link.");
+    const { would_pay, price, currency } = OpinionBody.parse(body);
+    const saved = this.db.prepare("UPDATE projects SET opinion_given = 1 WHERE id = ? AND opinion_given = 0").run(project.id);
+    if (saved.changes !== 1) throw new HttpError(409, "already_answered", "This project has already been answered for.");
+    if (!project.counted) return;
+    this.usage.count(would_pay ? "would_pay_yes" : "would_pay_no");
+    const priced = would_pay && price !== null && currency !== null;
+    this.db.prepare("INSERT INTO opinions (would_pay, price, currency) VALUES (?, ?, ?)").run(Number(would_pay), priced ? price : null, priced ? currency : null);
   }
 
   async deleteProject(projectId: string): Promise<void> {
@@ -182,6 +217,7 @@ export class Service {
   }
 
   async purgeExpired(): Promise<number> {
+    this.usage.forgetEarlierDays();
     const expired = this.db.prepare("SELECT id FROM projects WHERE expires_at <= ?").all(this.now()) as unknown as { id: string }[];
     for (const { id } of expired) await this.deleteProject(id);
     return expired.length;
@@ -190,6 +226,7 @@ export class Service {
   // --- video ---
 
   async putVideo(project: ProjectRow, body: Readable, length: number) {
+    await this.usage.mustHaveRoom();
     const upload = await this.files.receive(project.id, body, length, VIDEO_LIMIT);
     try {
       if ((await sniff(upload.path)) !== "video/mp4") throw new HttpError(415, "not_mp4", "The file is not an MP4 video.");
@@ -246,6 +283,8 @@ export class Service {
     }
     if (asset_id) this.asset(project.id, asset_id);
     if (this.evidenceRows(project.id).length >= LIMITS.evidence) throw new HttpError(409, "too_much_evidence", `A project can have ${LIMITS.evidence} evidence files.`);
+    if (project.evidence_seq >= LIMITS.uploads) throw new HttpError(409, "too_many_uploads", `A project can receive ${LIMITS.uploads} files in all, including deleted ones.`);
+    await this.usage.mustHaveRoom();
 
     const upload = await this.files.receive(project.id, body, length, EVIDENCE_LIMIT);
     try {
@@ -264,6 +303,7 @@ export class Service {
         await discard(this.files.evidence(project.id, id));
         throw error;
       }
+      this.db.prepare("UPDATE projects SET evidence_seq = evidence_seq + 1 WHERE id = ?").run(project.id);
       this.queue.add(project.id, "extract", id);
       return this.describeEvidence(this.evidence(project.id, id));
     } catch (error) {
@@ -323,6 +363,7 @@ export class Service {
         comparison && JSON.stringify(comparison), problems ? "pending" : "not_needed", this.now(),
       );
     if (problems) this.queue.add(project.id, "advise", id);
+    if (seq === 1 && project.counted) this.usage.count("projects_checked");
     return this.getCheck(project, id);
   }
 
@@ -427,6 +468,7 @@ export class Service {
     if (chosen.reduce((sum, item) => sum + item.size, 0) > PACKAGE_EVIDENCE_LIMIT) {
       throw new HttpError(413, "package_too_large", "The chosen files add up to more than 45 MiB.");
     }
+    await this.usage.mustHaveRoom();
     const settings = this.settings(project);
     const video = JSON.parse(project.video_json) as Manifest["video"];
     const assets = this.assets(project.id);
@@ -457,6 +499,7 @@ export class Service {
       throw new HttpError(409, "already_approved", "This package has already been approved.");
     }
     await rename(temporary, this.files.package(project.id, packageId));
+    if (project.counted) this.usage.count("packages_approved");
     return this.getPackage(project, packageId);
   }
 
@@ -501,7 +544,7 @@ export class Service {
   private async runExtract(id: string, signal: AbortSignal): Promise<void> {
     const row = this.db.prepare("SELECT * FROM evidence WHERE id = ?").get(id) as unknown as EvidenceRow | undefined;
     if (row?.state !== "extracting") return;
-    const values = await extractEvidence(this.options.model, this.files.evidence(row.project_id, id), row.mime, signal);
+    const values = await extractEvidence(this.model, this.files.evidence(row.project_id, id), row.mime, signal);
     if (signal.aborted) return;
     // A person may have confirmed the values by hand in the meantime.
     this.db
@@ -523,7 +566,7 @@ export class Service {
   private async runAdvise(id: string, signal: AbortSignal): Promise<void> {
     const check = this.checkForAdvice(id);
     if (!check) return;
-    const guidance = await advise(this.options.model, check.problems, this.assets(check.project_id), check.locale, signal);
+    const guidance = await advise(this.model, check.problems, this.assets(check.project_id), check.locale, signal);
     if (!signal.aborted) this.saveGuidance(id, guidance);
   }
 

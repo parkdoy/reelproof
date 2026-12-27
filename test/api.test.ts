@@ -93,7 +93,7 @@ describe("access", () => {
       ["GET", ""], ["PATCH", ""], ["DELETE", ""], ["PUT", "/video"], ["POST", "/assets"], ["PATCH", `/assets/${asset}`],
       ["DELETE", `/assets/${asset}`], ["POST", "/evidence?type=subscription"], ["GET", `/evidence/${evidence}`],
       ["POST", `/evidence/${evidence}/confirm`], ["DELETE", `/evidence/${evidence}`], ["POST", "/checks"], ["GET", `/checks/${check}`],
-      ["GET", `/evidence/${evidence}/file`], ["POST", "/packages"], ["GET", "/packages/pkg_x"], ["POST", "/packages/pkg_x/approve"], ["GET", "/packages/pkg_x/file"],
+      ["GET", `/evidence/${evidence}/file`], ["POST", "/packages"], ["GET", "/packages/pkg_x"], ["POST", "/packages/pkg_x/approve"], ["GET", "/packages/pkg_x/file"], ["POST", "/opinion"],
     ] as const;
     for (const [method, path] of routes) {
       for (const token of [other.token, other.reviewToken, `rpa_${"x".repeat(43)}`]) {

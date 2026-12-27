@@ -8,6 +8,7 @@ const app = buildApp({
   logger: true,
   dataDir: process.env.DATA_DIR ?? "data",
   publicUrl: (process.env.PUBLIC_URL ?? `http://127.0.0.1:${port}`).replace(/\/$/, ""),
+  ...(process.env.CLIENT_IP_HEADER ? { addressHeader: process.env.CLIENT_IP_HEADER } : {}),
   model: openAiModel(process.env.OPENAI_CONNECTION_ID, process.env.OPENAI_MODEL ?? "gpt-6-luna"),
   queue: {
     // A Sprite pauses 30 s after the last connection closes, even in the middle of a job.

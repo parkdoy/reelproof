@@ -167,7 +167,47 @@ const ko = {
   lostText: "주소가 잘렸거나, 삭제됐거나, 7일이 지나 만료된 프로젝트입니다. 저장해 둔 전체 주소로 다시 열어 보세요.",
   home: "새 영상 등록하기",
 
+  startNotice: "올린 영상과 자료는 7일 뒤 자동으로 지워지고, 언제든 바로 지울 수 있어요.",
+  opinion: {
+    title: "의견을 들려주세요", text: "결제나 예약이 아닙니다. 서비스를 계속 만들지 정하려고 묻는 질문이고, 답은 누구의 것인지 모르게 저장합니다.",
+    question: "이 증빙 묶음이 유료라면 쓰시겠어요?", price: "한 번에 얼마까지 내겠어요? (원)", priceHint: "비워 두어도 됩니다.", send: "의견 보내기", thanks: "의견을 보냈어요. 고맙습니다.",
+  },
+  privacy: {
+    title: "개인정보와 삭제 안내",
+    intro: "ReelProof는 해커톤에서 만든 시험 서비스입니다. 무엇을 받고, 어디로 보내고, 언제 지우는지 적었습니다.",
+    sections: [
+      { title: "받는 것", items: [
+        "올린 영상과 증빙 자료, 입력한 답변, 자료에서 읽은 값, 검수 기록, 증빙 묶음",
+        "하루 사용 횟수를 세기 위한 접속 주소(IP). 원래 주소 대신 알아볼 수 없게 바꾼 값만 저장하고, 매일 바뀌는 열쇠와 함께 다음 날 이후 첫 정리 때 지웁니다.",
+        "회원 가입은 없습니다. 이름이나 이메일을 묻지 않습니다.",
+      ] },
+      { title: "보내는 곳", items: [
+        "서비스와 파일은 Fly.io 서버에 있습니다.",
+        "증빙 자료는 날짜와 요금제를 읽기 위해 OpenAI로 보냅니다. 무엇부터 고칠지 안내할 때는 확인할 항목과 도구 이름을 보냅니다. 영상은 보내지 않습니다.",
+        "OpenAI에는 저장하지 않도록 요청합니다. 그래도 남용 감시 기록에는 최대 30일 남을 수 있습니다.",
+      ] },
+      { title: "지우는 때", items: [
+        "등록하고 7일이 지나면 모두 자동으로 지웁니다. 서버가 쉬고 있었다면 다시 켜질 때 지웁니다.",
+        "프로젝트 화면 맨 아래의 '프로젝트 삭제'를 누르면 바로 지웁니다. 주소를 잃어버리면 직접 지울 수 없고, 7일 뒤 자동으로 지워집니다.",
+        "내려받은 증빙 묶음과 OpenAI의 남용 감시 기록은 저희가 지울 수 없습니다.",
+      ] },
+      { title: "주소를 조심해 주세요", items: [
+        "프로젝트 주소를 가진 사람은 누구나 자료를 보고 승인하고 지울 수 있습니다. 믿는 사람에게만 보내세요.",
+        "카드 번호, 주소, 전화번호, 다른 사람의 정보는 가리고 올리세요.",
+      ] },
+      { title: "세는 숫자", items: [
+        "하루에 만든 프로젝트, 검수, 증빙 묶음의 수와 의견 답변을 셉니다. 누구의 것인지는 저장하지 않습니다.",
+        "이 브라우저에는 고른 언어와, 전에 써 본 적이 있는지만 저장합니다. 광고나 추적 도구는 없습니다.",
+      ] },
+    ],
+    notReviewed: "이 안내는 쉽게 이해하도록 직접 쓴 것이며, 변호사의 검토를 받지 않았습니다.",
+  },
+
   errors: {
+    visitor_limit: "하루에 3개까지 등록할 수 있어요. 한국 시간 오전 9시가 지나면 다시 등록할 수 있습니다.",
+    daily_limit: "오늘 받을 수 있는 프로젝트가 다 찼어요. 한국 시간 오전 9시가 지나면 다시 열립니다.",
+    storage_full: "지금은 새 파일을 저장할 공간이 없어요. 나중에 다시 시도하세요.",
+    too_many_uploads: "이 프로젝트에서 올릴 수 있는 파일 수를 모두 썼어요. 새 프로젝트를 등록하세요.",
     network: "서버에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도하세요.",
     not_mp4: "MP4 파일이 아니에요. MP4로 내보낸 뒤 다시 올리세요.",
     video_too_long: "60초보다 긴 영상이에요. 60초 이하로 줄여서 올리세요.",
@@ -353,7 +393,47 @@ const en = {
   lostText: "The address may be cut off, or the project was deleted or expired after 7 days. Try the full address you saved.",
   home: "Register a new video",
 
+  startNotice: "The video and files are deleted after 7 days, and you can delete them at any time.",
+  opinion: {
+    title: "Tell us what you think", text: "This is not a payment or an order. We ask to decide whether to keep building this, and store the answer without knowing whose it is.",
+    question: "Would you use this package if it cost money?", price: "What would you pay each time? (US dollars)", priceHint: "You can leave this empty.", send: "Send my opinion", thanks: "Your opinion was sent. Thank you.",
+  },
+  privacy: {
+    title: "Privacy and deletion",
+    intro: "ReelProof is a trial service made for a hackathon. This page says what it takes in, where that goes and when it is deleted.",
+    sections: [
+      { title: "What we receive", items: [
+        "The video and evidence files you upload, your answers, the values read from the files, the check records and the evidence packages",
+        "Your network address (IP), to count daily use. We store only a scrambled value, not the address, and erase it with its daily key at the first clean-up on a later day.",
+        "There are no accounts. We do not ask for a name or an email address.",
+      ] },
+      { title: "Where it goes", items: [
+        "The service and the files are on Fly.io servers.",
+        "Evidence files are sent to OpenAI to read dates and plans. For advice on what to fix first, we send the open items and tool names. The video is not sent.",
+        "We ask OpenAI not to store them. Its abuse monitoring logs may still keep them for up to 30 days.",
+      ] },
+      { title: "When it is deleted", items: [
+        "Everything is deleted automatically 7 days after you register. If the server was asleep, this happens when it wakes up.",
+        "Press 'Delete project' at the bottom of the project page to delete it now. If you lose the address you cannot delete it yourself, and it goes after 7 days.",
+        "We cannot delete packages that were downloaded, or OpenAI's abuse monitoring logs.",
+      ] },
+      { title: "Take care with the address", items: [
+        "Anyone who has the project address can see the files, approve and delete them. Send it only to people you trust.",
+        "Cover card numbers, addresses, phone numbers and other people's details before you upload.",
+      ] },
+      { title: "What we count", items: [
+        "We count projects, checks, packages and opinions per day. We do not store whose they are.",
+        "This browser stores only your language and whether you have used the service before. There are no ads or trackers.",
+      ] },
+    ],
+    notReviewed: "We wrote this page ourselves to be easy to read. No lawyer has reviewed it.",
+  },
+
   errors: {
+    visitor_limit: "You can register 3 a day. You can register again after 00:00 UTC.",
+    daily_limit: "Today's places are all taken. They open again after 00:00 UTC.",
+    storage_full: "There is no room for new files right now. Try again later.",
+    too_many_uploads: "This project has used all its uploads. Register a new project.",
     network: "The server could not be reached. Check your connection and try again.",
     not_mp4: "This is not an MP4 file. Export it as MP4 and try again.",
     video_too_long: "This video is longer than 60 seconds. Shorten it and try again.",

@@ -34,6 +34,7 @@ const toolKey = (name) => (name ?? "").toLowerCase().replace(/[^a-z0-9]/g, "").r
 // --- state ---
 
 const match = /^\/review\/(prj_[a-f0-9]{32})$/.exec(location.pathname);
+const isPrivacyPage = location.pathname === "/privacy";
 let access = match && location.hash.length > 1 ? { id: match[1], token: location.hash.slice(1) } : null;
 let lost = Boolean(match && !access);
 let project = null;
@@ -47,6 +48,7 @@ const drafts = new Map(); // values typed for a file, by evidence id
 const originals = new Map(); // object URLs, by evidence id
 const chosen = new Set(); // files to include in the ZIP
 let acceptOpen = false;
+const opinion = { would_pay: null, price: "" };
 
 const say = (text) => {
   document.getElementById("live").textContent = text;
@@ -213,12 +215,36 @@ async function sendVideo(file) {
   }
 }
 
+/** A yes or no kept only in this browser, so we can count repeat use without knowing who it is. */
+function remembered(name) {
+  try {
+    return localStorage.getItem(name) === "1";
+  } catch {
+    return false;
+  }
+}
+function remember(name) {
+  try {
+    localStorage.setItem(name, "1");
+  } catch {
+    // Private windows may refuse storage.
+  }
+}
+
+function privacyPage() {
+  return h("section", { class: "sheet" }, h("h1", {}, t().privacy.title), h("p", {}, t().privacy.intro),
+    t().privacy.sections.map(({ title, items }) => h("section", { class: "group" }, h("h2", {}, title), h("ul", { class: "plain-list" }, items.map((item) => h("li", {}, item))))),
+    h("p", { class: "note" }, t().privacy.notReviewed),
+    h("div", {}, h("a", { class: "button primary", href: "/" }, t().home)));
+}
+
 function landing() {
   const register = (event) => {
     event.preventDefault();
     const { video, ...settings } = start;
     act(t().uploading, async () => {
-      const response = await request("POST", "/v1/projects", { ...settings, locale: lang });
+      const response = await request("POST", "/v1/projects", { ...settings, locale: lang, returning: remembered("started") });
+      remember("started");
       const created = await response.json();
       access = { id: created.id, token: new URL(created.review_url).hash.slice(1) };
       history.replaceState(null, "", `/review/${access.id}#${access.token}`);
@@ -244,6 +270,7 @@ function landing() {
           h("div", { class: "row" },
             filePicker(start.video ? t().replaceVideo : t().chooseVideo, "video/mp4,.mp4", (file) => { start.video = file; render(); }),
             start.video && h("span", {}, `${start.video.name}, ${megabytes(start.video.size)}`))),
+        h("p", { class: "small quiet" }, t().startNotice, " ", h("a", { href: "/privacy", target: "_blank" }, t().privacy.title)),
         h("div", {}, submit(t().startButton)))),
     h("section", { class: "foot" }, h("h3", {}, t().limitsTitle), h("p", { class: "quiet" }, t().limitsText)),
   ];
@@ -570,6 +597,22 @@ async function download(item) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
+function opinionForm() {
+  const send = (event) => {
+    event.preventDefault();
+    const price = Number(opinion.price);
+    act(t().working, () => call("POST", "/opinion", {
+      would_pay: opinion.would_pay,
+      ...(opinion.would_pay && opinion.price !== "" && price >= 0 ? { price, currency: lang === "ko" ? "KRW" : "USD" } : {}),
+    }), () => say(t().opinion.thanks));
+  };
+  return h("form", { class: "group", onsubmit: send },
+    h("h3", {}, t().opinion.title), h("p", { class: "quiet" }, t().opinion.text),
+    yesNo(t().opinion.question, null, opinion.would_pay, (value) => { opinion.would_pay = value; render(); }, false),
+    opinion.would_pay && field(t().opinion.price, t().opinion.priceHint, (props) => h("input", { ...props, type: "number", min: "0", max: "10000000", step: lang === "ko" ? "100" : "0.5", inputmode: "decimal", value: opinion.price, oninput: (event) => { opinion.price = event.target.value; } })),
+    h("div", {}, h("button", { type: "submit", class: "button", disabled: Boolean(busy) || opinion.would_pay === null }, t().opinion.send)));
+}
+
 function packageStep() {
   const ready = project.packages.filter((item) => item.state === "ready").reverse();
   const usable = check?.current && project.video;
@@ -600,6 +643,7 @@ function packageStep() {
         })),
       needsAccept && h("label", { class: "tick" }, h("input", { type: "checkbox", id: "accept-open", required: true, checked: acceptOpen, onchange: (event) => { acceptOpen = event.target.checked; } }), h("span", {}, t().acceptOpen)),
       h("div", {}, submit(t().approve))),
+    ready.length > 0 && !project.opinion_given && opinionForm(),
     h("details", {}, h("summary", {}, t().verifyTitle), h("p", {}, t().verifyText), h("a", { href: "/v1/signing-key", download: "reelproof-public-key.pem" }, t().publicKey)),
   ];
 }
@@ -654,13 +698,15 @@ function render() {
   document.title = project ? `${project.title} | ReelProof` : "ReelProof";
   const content = lost
     ? h("section", { class: "sheet" }, h("h1", {}, t().lostTitle), h("p", {}, t().lostText), h("div", {}, h("a", { class: "button primary", href: "/" }, t().home)))
+    : isPrivacyPage ? privacyPage()
     : access ? (project ? projectPage() : error ? problem() : h("p", {}, t().working)) : landing();
   document.getElementById("app").replaceChildren(
     h("a", { class: "skip", href: "#main", onclick: (event) => { event.preventDefault(); document.getElementById("main").focus(); } }, t().skip),
     h("header", { class: "top" }, h("a", { class: "brand", href: "/" }, "ReelProof"),
       h("div", { class: "langs", role: "group", "aria-label": t().language }, [["ko", "한국어"], ["en", "English"]].map(([key, name]) =>
         h("button", { type: "button", id: `lang-${key}`, lang: key, "aria-pressed": String(key === lang), onclick: () => key !== lang && setLanguage(key) }, name)))),
-    h("main", { id: "main", tabindex: "-1" }, content));
+    h("main", { id: "main", tabindex: "-1" }, content),
+    h("footer", { class: "bottom" }, h("a", { href: "/privacy", "aria-current": isPrivacyPage ? "page" : null }, t().privacy.title)));
   if (focused && focused !== "problem") document.getElementById(focused)?.focus({ preventScroll: true });
   if (project) void poll();
 }

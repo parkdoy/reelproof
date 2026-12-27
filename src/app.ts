@@ -8,10 +8,13 @@ import { registerMcp } from "./mcp.js";
 import { samplePage } from "./monitor.js";
 import { RULE_SET_VERSION, rules } from "./rules/catalog.js";
 import { Service, type ServiceOptions } from "./service.js";
+import { visitorOf } from "./usage.js";
 import { registerPages } from "./web.js";
 
 export interface AppOptions extends ServiceOptions {
   logger?: boolean;
+  /** The header in which the platform passes on a visitor's address. */
+  addressHeader?: string;
   /** Lets a test compare the real routes with the documentation. */
   onRoute?: (method: string, url: string) => void;
 }
@@ -31,6 +34,7 @@ export function buildApp(options: AppOptions): FastifyInstance {
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof HttpError) {
+      if (error.status === 429) reply.header("retry-after", service.usage.secondsToReset());
       return reply.code(error.status).send({ error: { code: error.code, message: error.message } });
     }
     if (error instanceof ZodError) {
@@ -59,11 +63,17 @@ export function buildApp(options: AppOptions): FastifyInstance {
 
   app.get("/v1/signing-key", async (_request, reply) => reply.type("application/x-pem-file").send(service.signer.publicKeyPem));
 
-  app.post("/v1/projects", async (request, reply) => reply.code(201).send(service.createProject(request.body)));
+  app.post("/v1/projects", async (request, reply) => reply.code(201).send(service.createProject(request.body, visitorOf(request.headers, options.addressHeader))));
   app.get("/v1/projects/:id", async (request) => service.describe(open(request).project));
   app.patch("/v1/projects/:id", async (request) => service.updateProject(open(request).project, request.body));
   app.delete("/v1/projects/:id", async (request, reply) => {
     await service.deleteProject(open(request).project.id);
+    return reply.code(204).send();
+  });
+
+  app.post("/v1/projects/:id/opinion", async (request, reply) => {
+    const { project, scope } = open(request);
+    service.giveOpinion(project, scope, request.body);
     return reply.code(204).send();
   });
 
@@ -120,7 +130,7 @@ export function buildApp(options: AppOptions): FastifyInstance {
   app.get("/sample/terms", async (_request, reply) => reply.type("text/html; charset=utf-8").header("cache-control", "no-store").send(samplePage(options.dataDir)));
 
   registerPages(app);
-  registerMcp(app, service, options.publicUrl);
+  registerMcp(app, service, options.publicUrl, options.addressHeader);
   registerDocs(app, options.publicUrl);
 
   let purge: NodeJS.Timeout | undefined;

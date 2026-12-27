@@ -5,6 +5,7 @@ import { z, ZodError } from "zod";
 import { HttpError } from "./errors.js";
 import { RULE_SET_VERSION, rules } from "./rules/catalog.js";
 import { AssetBody, EvidenceQuery, ProjectSettings, type Service } from "./service.js";
+import { type Visitor, visitorOf } from "./usage.js";
 
 const MIB = 1024 * 1024;
 const INLINE_LIMIT = 3 * MIB;
@@ -28,7 +29,7 @@ const access = {
 };
 
 /** The same service as the REST API, with no tool that confirms values or approves a package. */
-function buildServer(service: Service, publicUrl: string, report: (error: unknown) => void): McpServer {
+function buildServer(service: Service, publicUrl: string, visitor: Visitor, report: (error: unknown) => void): McpServer {
   const server = new McpServer({ name: "reelproof", version: "0.1.0" }, { instructions: INSTRUCTIONS });
 
   const open = ({ project_id, token }: { project_id: string; token: string }) => {
@@ -60,7 +61,7 @@ function buildServer(service: Service, publicUrl: string, report: (error: unknow
       annotations: { readOnlyHint: false, destructiveHint: false },
     },
     (input) => answer(() => {
-      const project = service.createProject(input);
+      const project = service.createProject(input, visitor);
       return {
         ...project,
         video_upload: { ...upload("PUT", `/v1/projects/${project.id}/video`, project.token, "video/mp4"), limits: "MP4, up to 60 seconds and 50 MiB" },
@@ -155,9 +156,9 @@ function buildServer(service: Service, publicUrl: string, report: (error: unknow
   return server;
 }
 
-export function registerMcp(app: FastifyInstance, service: Service, publicUrl: string): void {
+export function registerMcp(app: FastifyInstance, service: Service, publicUrl: string, addressHeader?: string): void {
   const report = (error: unknown) => app.log.error(error);
-  const handler = createMcpHandler(() => buildServer(service, publicUrl, report), {
+  const handler = createMcpHandler(({ requestInfo }) => buildServer(service, publicUrl, visitorOf(Object.fromEntries(requestInfo?.headers ?? []), addressHeader), report), {
     maxRequestBodySize: BODY_LIMIT,
     onerror: (error) => app.log.warn(`mcp: ${error.name}`),
   });

@@ -110,6 +110,11 @@ export const fetchPage: FetchPage = async (url) => {
   } catch {
     throw new SourceError("unreachable");
   }
+  // The server only opens the listed pages. A redirect must not lead it anywhere else.
+  if (new URL(response.url).host !== new URL(url).host) {
+    await response.body?.cancel();
+    throw new SourceError("redirected_elsewhere");
+  }
   if (response.status !== 200) {
     await response.body?.cancel();
     throw new SourceError(`http_${response.status}`);

@@ -82,15 +82,30 @@ CREATE TABLE IF NOT EXISTS sources (
   reviewed_sha256 TEXT,
   reviewed_text TEXT
 ) STRICT;
+CREATE TABLE IF NOT EXISTS allowance (key TEXT PRIMARY KEY, day TEXT NOT NULL, count INTEGER NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS day_salt (day TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS daily_numbers (day TEXT NOT NULL, name TEXT NOT NULL, value INTEGER NOT NULL, PRIMARY KEY (day, name)) STRICT;
+CREATE TABLE IF NOT EXISTS opinions (would_pay INTEGER NOT NULL, price REAL, currency TEXT) STRICT;
 CREATE INDEX IF NOT EXISTS jobs_state ON jobs(state, id);
 CREATE INDEX IF NOT EXISTS evidence_project ON evidence(project_id);
 `;
+
+/** Columns that came after the first version of the projects table. */
+const ADDED = {
+  /** 1 when the project counts in the daily numbers: made from outside, and not a SAMPLE. */
+  counted: "INTEGER NOT NULL DEFAULT 0",
+  /** Every upload ever made, so deleting a file does not earn another model call. */
+  evidence_seq: "INTEGER NOT NULL DEFAULT 0",
+  opinion_given: "INTEGER NOT NULL DEFAULT 0",
+};
 
 export function openDb(file: string): DatabaseSync {
   const db = new DatabaseSync(file);
   // secure_delete overwrites removed rows, so deleting a project really removes its data.
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA busy_timeout = 5000;");
   db.exec(SCHEMA);
+  const columns = new Set((db.prepare("PRAGMA table_info(projects)").all() as { name: string }[]).map((column) => column.name));
+  for (const [name, type] of Object.entries(ADDED)) if (!columns.has(name)) db.exec(`ALTER TABLE projects ADD COLUMN ${name} ${type}`);
   return db;
 }
 
@@ -104,6 +119,9 @@ export interface ProjectRow {
   region: string | null;
   locale: "ko" | "en";
   asset_seq: number;
+  counted: number;
+  evidence_seq: number;
+  opinion_given: number;
   video_json: string | null;
   created_at: number;
   expires_at: number;
