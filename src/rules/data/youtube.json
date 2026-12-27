@@ -1,0 +1,107 @@
+[
+  {
+    "id": "YT-01",
+    "version": "1",
+    "statement": "Realistic AI-generated or altered content must be disclosed.",
+    "source_url": "https://support.google.com/youtube/answer/14328491",
+    "source_revised_at": null,
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "disclosure_recorded": {
+        "status": "evidence_present",
+        "message": {
+          "ko": "AI 사용 표시를 설정한 기록이 있습니다.",
+          "en": "There is a record of the AI use setting."
+        },
+        "next_actions": []
+      },
+      "disclosure_required": {
+        "status": "evidence_missing",
+        "message": {
+          "ko": "실제처럼 보이는 AI 콘텐츠는 표시가 필요합니다. 업로드할 때 'AI use'를 '예'로 설정하고 화면을 첨부하세요.",
+          "en": "Realistic AI content must be disclosed. Set \"AI use\" to Yes when uploading and attach a screenshot."
+        },
+        "next_actions": [
+          "set_youtube_ai_use"
+        ]
+      },
+      "realism_unknown": {
+        "status": "needs_review",
+        "message": {
+          "ko": "실제처럼 보이는지 확인되지 않았습니다.",
+          "en": "It is not known whether this looks or sounds realistic."
+        },
+        "next_actions": [
+          "answer_realistic"
+        ]
+      }
+    }
+  },
+  {
+    "id": "YT-02",
+    "version": "1",
+    "statement": "AI music that is the main focus must be disclosed.",
+    "source_url": "https://support.google.com/youtube/answer/14328491",
+    "source_revised_at": null,
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "disclosure_recorded": {
+        "status": "evidence_present",
+        "message": {
+          "ko": "AI 사용 표시를 설정한 기록이 있습니다.",
+          "en": "There is a record of the AI use setting."
+        },
+        "next_actions": []
+      },
+      "disclosure_required": {
+        "status": "evidence_missing",
+        "message": {
+          "ko": "영상의 중심이 되는 AI 음악은 표시가 필요합니다. 업로드할 때 'AI use'를 '예'로 설정하고 화면을 첨부하세요.",
+          "en": "AI music that is the main focus must be disclosed. Set \"AI use\" to Yes when uploading and attach a screenshot."
+        },
+        "next_actions": [
+          "set_youtube_ai_use"
+        ]
+      },
+      "background_music_unclear": {
+        "status": "needs_review",
+        "message": {
+          "ko": "배경 AI 음악에도 표시가 필요한지 도움말만으로는 분명하지 않습니다.",
+          "en": "The help page does not make clear whether AI background music needs disclosure."
+        },
+        "next_actions": [
+          "set_youtube_ai_use",
+          "ask_provider"
+        ]
+      },
+      "main_focus_unknown": {
+        "status": "needs_review",
+        "message": {
+          "ko": "음악이 영상의 중심인지 확인되지 않았습니다.",
+          "en": "It is not known whether the music is the main focus."
+        },
+        "next_actions": [
+          "answer_main_focus"
+        ]
+      }
+    }
+  },
+  {
+    "id": "YT-03",
+    "version": "1",
+    "statement": "Clearly unrealistic content, minor edits, cloning one's own voice for voice-overs or dubs, and captions are listed as not needing disclosure.",
+    "source_url": "https://support.google.com/youtube/answer/14328491",
+    "source_revised_at": null,
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "disclosure_exempt": {
+        "status": "evidence_present",
+        "message": {
+          "ko": "입력한 내용으로는 YouTube가 표시 의무의 예외로 드는 경우에 해당합니다.",
+          "en": "As described, this is one of the cases YouTube lists as not needing disclosure."
+        },
+        "next_actions": []
+      }
+    }
+  }
+]

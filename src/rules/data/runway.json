@@ -1,0 +1,40 @@
+[
+  {
+    "id": "RUNWAY-01",
+    "version": "1",
+    "statement": "Runway does not restrict commercial use of outputs, subject to compliance with its agreement (4.4).",
+    "source_url": "https://runway.com/terms-of-use",
+    "source_revised_at": "2026-10-23",
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "documents_match": {
+        "status": "evidence_present",
+        "message": {
+          "ko": "Runway 생성 기록 문서가 있습니다. 약관의 다른 조건을 지켰는지는 확인하지 않았습니다.",
+          "en": "A Runway generation record is attached. Compliance with its other terms was not checked."
+        },
+        "next_actions": []
+      }
+    }
+  },
+  {
+    "id": "RUNWAY-02",
+    "version": "1",
+    "statement": "A generation record is needed to show the output came from Runway.",
+    "source_url": "https://runway.com/terms-of-use",
+    "source_revised_at": "2026-10-23",
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "generation_record_required": {
+        "status": "evidence_missing",
+        "message": {
+          "ko": "Runway에서 만들었다는 생성 기록 문서가 없습니다.",
+          "en": "No document shows the video was made with Runway."
+        },
+        "next_actions": [
+          "attach_generation_record"
+        ]
+      }
+    }
+  }
+]

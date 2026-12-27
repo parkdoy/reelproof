@@ -1,0 +1,183 @@
+[
+  {
+    "id": "ELEVEN-01",
+    "version": "1",
+    "statement": "Free use is limited to non-commercial purposes.",
+    "source_url": "https://elevenlabs.io/terms-of-use",
+    "source_revised_at": "2026-10-09",
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "free_plan_noncommercial": {
+        "status": "evidence_missing",
+        "message": {
+          "ko": "무료 요금제에서 만든 ElevenLabs 결과물은 비상업적 용도로만 쓸 수 있습니다.",
+          "en": "ElevenLabs output made on a free plan is for non-commercial use only."
+        },
+        "next_actions": [
+          "replace_asset",
+          "attach_subscription_document"
+        ]
+      },
+      "made_after_paid_period": {
+        "status": "evidence_missing",
+        "message": {
+          "ko": "유료 구독이 끝난 뒤에 만든 음성입니다.",
+          "en": "The audio was made after the paid period ended."
+        },
+        "next_actions": [
+          "attach_subscription_document",
+          "replace_asset"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ELEVEN-02",
+    "version": "1",
+    "statement": "Use through a paid subscription plan may be commercial.",
+    "source_url": "https://elevenlabs.io/terms-of-use",
+    "source_revised_at": "2026-10-09",
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "document_required": {
+        "status": "evidence_missing",
+        "message": {
+          "ko": "유료 구독과 기간을 보여주는 문서가 없습니다.",
+          "en": "No document shows a paid plan and its period."
+        },
+        "next_actions": [
+          "attach_subscription_document"
+        ]
+      },
+      "unknown_plan": {
+        "status": "needs_review",
+        "message": {
+          "ko": "문서의 요금제 이름을 알 수 없어 유료인지 판단할 수 없습니다.",
+          "en": "The plan name in the document is not recognised."
+        },
+        "next_actions": [
+          "confirm_plan"
+        ]
+      },
+      "generation_record_required": {
+        "status": "evidence_missing",
+        "message": {
+          "ko": "음성을 언제 만들었는지 보여주는 문서가 없습니다.",
+          "en": "No document shows when the audio was made."
+        },
+        "next_actions": [
+          "attach_generation_record"
+        ]
+      },
+      "boundary_date": {
+        "status": "needs_review",
+        "message": {
+          "ko": "생성일이 구독 시작일이나 종료일과 겹쳐 기간 안인지 확실하지 않습니다. 시각과 시간대가 필요합니다.",
+          "en": "The creation date falls on the edge of the paid period. A time and time zone are needed."
+        },
+        "next_actions": [
+          "provide_time_and_zone"
+        ]
+      },
+      "conflicting_plan": {
+        "status": "needs_review",
+        "message": {
+          "ko": "요금제에 관한 자료가 서로 다릅니다.",
+          "en": "The records disagree about the plan."
+        },
+        "next_actions": [
+          "resolve_conflict"
+        ]
+      },
+      "conflicting_generation_date": {
+        "status": "needs_review",
+        "message": {
+          "ko": "생성일에 관한 자료가 서로 다릅니다.",
+          "en": "The records disagree about the creation date."
+        },
+        "next_actions": [
+          "resolve_conflict"
+        ]
+      },
+      "documents_match": {
+        "status": "evidence_present",
+        "message": {
+          "ko": "유료 구독 기간에 만들었다는 문서가 있습니다.",
+          "en": "Documents show the audio was made during a paid period."
+        },
+        "next_actions": []
+      }
+    }
+  },
+  {
+    "id": "ELEVEN-03",
+    "version": "1",
+    "statement": "The terms do not say whether upgrading covers output made before the upgrade.",
+    "source_url": "https://elevenlabs.io/terms-of-use",
+    "source_revised_at": "2026-10-09",
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "made_before_upgrade": {
+        "status": "needs_review",
+        "message": {
+          "ko": "유료로 바꾸기 전에 만든 음성입니다. 상업적으로 써도 되는지 약관에서 답을 찾지 못했습니다.",
+          "en": "The audio was made before upgrading, and the terms do not cover this case."
+        },
+        "next_actions": [
+          "ask_provider",
+          "replace_asset"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ELEVEN-04",
+    "version": "1",
+    "statement": "People living in the EEA, Switzerland or the UK are covered by separate terms.",
+    "source_url": "https://elevenlabs.io/terms-of-use",
+    "source_revised_at": "2026-10-09",
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "separate_regional_terms": {
+        "status": "needs_review",
+        "message": {
+          "ko": "EEA, 스위스, 영국 거주자에게는 별도 약관이 적용되며, 아직 확인하지 않았습니다.",
+          "en": "Separate terms apply in the EEA, Switzerland and the UK. They have not been checked."
+        },
+        "next_actions": [
+          "check_regional_terms"
+        ]
+      },
+      "region_unknown": {
+        "status": "needs_review",
+        "message": {
+          "ko": "거주 지역을 몰라 어떤 약관이 적용되는지 알 수 없습니다.",
+          "en": "The region is unknown, so the applicable terms are unclear."
+        },
+        "next_actions": [
+          "answer_region"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ELEVEN-05",
+    "version": "1",
+    "statement": "The pricing page lists commercial use of music separately.",
+    "source_url": "https://elevenlabs.io/pricing",
+    "source_revised_at": null,
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "separate_music_terms": {
+        "status": "needs_review",
+        "message": {
+          "ko": "ElevenLabs는 음악의 상업 이용을 따로 구분합니다. 해당 조건은 아직 확인하지 않았습니다.",
+          "en": "ElevenLabs lists commercial use of music separately. Those conditions have not been checked."
+        },
+        "next_actions": [
+          "ask_provider"
+        ]
+      }
+    }
+  }
+]

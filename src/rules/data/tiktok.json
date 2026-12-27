@@ -1,0 +1,91 @@
+[
+  {
+    "id": "TT-01",
+    "version": "1",
+    "statement": "AI content with realistic images, audio or video must be labelled.",
+    "source_url": "https://www.tiktok.com/support/faq_detail?id=7636670084747893268",
+    "source_revised_at": null,
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "label_recorded": {
+        "status": "evidence_present",
+        "message": {
+          "ko": "AI 생성 라벨이나 문구를 넣은 기록이 있습니다.",
+          "en": "There is a record of the AI label or notice."
+        },
+        "next_actions": []
+      },
+      "label_required": {
+        "status": "evidence_missing",
+        "message": {
+          "ko": "실제처럼 보이는 AI 콘텐츠는 라벨이 필요합니다. 'AI 생성 콘텐츠'를 켜거나 설명에 적고 화면을 첨부하세요.",
+          "en": "Realistic AI content must be labelled. Turn on the AI-generated content setting or say so in the description, then attach a screenshot."
+        },
+        "next_actions": [
+          "set_tiktok_label"
+        ]
+      },
+      "realism_unknown": {
+        "status": "needs_review",
+        "message": {
+          "ko": "실제처럼 보이는지 확인되지 않았습니다.",
+          "en": "It is not known whether this looks or sounds realistic."
+        },
+        "next_actions": [
+          "answer_realistic"
+        ]
+      }
+    }
+  },
+  {
+    "id": "TT-02",
+    "version": "1",
+    "statement": "Labelling is encouraged for content fully generated or significantly edited by AI.",
+    "source_url": "https://www.tiktok.com/support/faq_detail?id=7636670084747893268",
+    "source_revised_at": null,
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "label_recommended": {
+        "status": "evidence_present",
+        "message": {
+          "ko": "라벨이 필수는 아니지만 TikTok은 표시를 권장합니다.",
+          "en": "A label is not required, but TikTok encourages one."
+        },
+        "next_actions": [
+          "set_tiktok_label"
+        ]
+      }
+    }
+  },
+  {
+    "id": "TT-03",
+    "version": "1",
+    "statement": "Some likenesses are not allowed even when labelled: under-18s, private adults without permission, and public figures shown falsely.",
+    "source_url": "https://www.tiktok.com/support/faq_detail?id=7636670084747893268",
+    "source_revised_at": null,
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "restricted_likeness": {
+        "status": "needs_review",
+        "message": {
+          "ko": "라벨이 있어도 게시가 금지될 수 있는 인물이 나옵니다.",
+          "en": "This shows a likeness that may be prohibited even with a label."
+        },
+        "next_actions": [
+          "review_likeness",
+          "replace_asset"
+        ]
+      },
+      "person_unknown": {
+        "status": "needs_review",
+        "message": {
+          "ko": "어떤 인물이 나오는지 확인되지 않았습니다.",
+          "en": "It is not known who appears or speaks."
+        },
+        "next_actions": [
+          "answer_person_type"
+        ]
+      }
+    }
+  }
+]

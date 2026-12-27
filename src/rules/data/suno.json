@@ -1,0 +1,235 @@
+[
+  {
+    "id": "SUNO-01",
+    "version": "1",
+    "statement": "Free or Basic tier output is for non-commercial use only.",
+    "source_url": "https://suno.com/terms",
+    "source_revised_at": "2026-08-10",
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "free_plan_noncommercial": {
+        "status": "evidence_missing",
+        "message": {
+          "ko": "무료 요금제에서 만든 Suno 결과물은 비상업적 용도로만 쓸 수 있습니다.",
+          "en": "Suno output made on a free plan is for non-commercial use only."
+        },
+        "next_actions": [
+          "replace_asset",
+          "attach_subscription_document"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SUNO-02",
+    "version": "2",
+    "statement": "Commercial use on Pro or Premier requires a permitted download while subscribed.",
+    "source_url": "https://suno.com/terms",
+    "source_revised_at": "2026-08-10",
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "document_required": {
+        "status": "evidence_missing",
+        "message": {
+          "ko": "유료 구독과 기간을 보여주는 문서가 없습니다.",
+          "en": "No document shows a paid plan and its period."
+        },
+        "next_actions": [
+          "attach_subscription_document"
+        ]
+      },
+      "unknown_plan": {
+        "status": "needs_review",
+        "message": {
+          "ko": "문서의 요금제 이름을 알 수 없어 유료인지 판단할 수 없습니다.",
+          "en": "The plan name in the document is not recognised."
+        },
+        "next_actions": [
+          "confirm_plan"
+        ]
+      },
+      "download_record_required": {
+        "status": "evidence_missing",
+        "message": {
+          "ko": "구독 기간에 다운로드했다는 문서가 없습니다.",
+          "en": "No document shows when the song was downloaded."
+        },
+        "next_actions": [
+          "attach_download_record",
+          "replace_asset"
+        ]
+      },
+      "downloaded_outside_paid_period": {
+        "status": "evidence_missing",
+        "message": {
+          "ko": "첨부한 구독 기간 밖에서 다운로드한 곡입니다. 그 날짜가 포함된 다른 구독 영수증이 없다면 상업적으로 쓸 근거가 없습니다.",
+          "en": "The song was downloaded outside the paid periods on file. Unless another receipt covers that date, there is no evidence for commercial use."
+        },
+        "next_actions": [
+          "attach_subscription_document",
+          "replace_asset"
+        ]
+      },
+      "boundary_date": {
+        "status": "needs_review",
+        "message": {
+          "ko": "다운로드일이 구독 시작일이나 종료일과 겹쳐 기간 안인지 확실하지 않습니다. 시각과 시간대가 필요합니다.",
+          "en": "The download date falls on the edge of the paid period. A time and time zone are needed."
+        },
+        "next_actions": [
+          "provide_time_and_zone"
+        ]
+      },
+      "conflicting_plan": {
+        "status": "needs_review",
+        "message": {
+          "ko": "요금제에 관한 자료가 서로 다릅니다.",
+          "en": "The records disagree about the plan."
+        },
+        "next_actions": [
+          "resolve_conflict"
+        ]
+      },
+      "conflicting_download_date": {
+        "status": "needs_review",
+        "message": {
+          "ko": "다운로드일에 관한 자료가 서로 다릅니다.",
+          "en": "The records disagree about the download date."
+        },
+        "next_actions": [
+          "resolve_conflict"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SUNO-03",
+    "version": "1",
+    "statement": "Subscribing does not give retroactive commercial rights to songs made on a free plan by default.",
+    "source_url": "https://help.suno.com/en/articles/2425729",
+    "source_revised_at": null,
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "made_outside_paid_period": {
+        "status": "needs_review",
+        "message": {
+          "ko": "유료 구독 기간 밖에서 만든 곡입니다. 이런 곡에는 상업 이용 권리가 기본으로 소급되지 않습니다.",
+          "en": "The song was made outside a paid period, and commercial rights are not retroactive by default."
+        },
+        "next_actions": [
+          "ask_provider",
+          "replace_asset"
+        ]
+      },
+      "generation_record_required": {
+        "status": "evidence_missing",
+        "message": {
+          "ko": "곡을 언제 만들었는지 보여주는 문서가 없습니다.",
+          "en": "No document shows when the song was made."
+        },
+        "next_actions": [
+          "attach_generation_record"
+        ]
+      },
+      "boundary_date": {
+        "status": "needs_review",
+        "message": {
+          "ko": "생성일이 구독 시작일이나 종료일과 겹쳐 기간 안인지 확실하지 않습니다. 시각과 시간대가 필요합니다.",
+          "en": "The creation date falls on the edge of the paid period. A time and time zone are needed."
+        },
+        "next_actions": [
+          "provide_time_and_zone"
+        ]
+      },
+      "conflicting_generation_date": {
+        "status": "needs_review",
+        "message": {
+          "ko": "생성일에 관한 자료가 서로 다릅니다.",
+          "en": "The records disagree about the creation date."
+        },
+        "next_actions": [
+          "resolve_conflict"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SUNO-04",
+    "version": "1",
+    "statement": "Remixes made by other users from an output are non-commercial on every plan.",
+    "source_url": "https://suno.com/terms",
+    "source_revised_at": "2026-08-10",
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "remix_noncommercial": {
+        "status": "evidence_missing",
+        "message": {
+          "ko": "다른 사용자의 Suno 곡을 리믹스한 곡은 요금제와 관계없이 상업적으로 쓸 수 없습니다.",
+          "en": "A remix of another user's Suno song is non-commercial on every plan."
+        },
+        "next_actions": [
+          "replace_asset"
+        ]
+      },
+      "own_remix_unclear": {
+        "status": "needs_review",
+        "message": {
+          "ko": "본인 곡의 리믹스를 상업적으로 쓸 수 있는지 약관에서 답을 찾지 못했습니다.",
+          "en": "The terms do not say whether a remix of your own song can be used commercially."
+        },
+        "next_actions": [
+          "ask_provider",
+          "replace_asset"
+        ]
+      },
+      "remix_unknown": {
+        "status": "needs_review",
+        "message": {
+          "ko": "리믹스인지 확인되지 않았습니다.",
+          "en": "It is not known whether this song is a remix."
+        },
+        "next_actions": [
+          "answer_remix"
+        ]
+      }
+    }
+  },
+  {
+    "id": "SUNO-05",
+    "version": "1",
+    "statement": "Documents show the song was made and downloaded during a Pro or Premier period.",
+    "source_url": "https://suno.com/terms",
+    "source_revised_at": "2026-08-10",
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "documents_match": {
+        "status": "evidence_present",
+        "message": {
+          "ko": "유료 구독 기간에 만들고 다운로드했다는 문서가 있습니다. 월별 다운로드 한도는 확인하지 않았습니다.",
+          "en": "Documents show the song was made and downloaded during a paid period. Monthly download limits were not checked."
+        },
+        "next_actions": []
+      }
+    }
+  },
+  {
+    "id": "SUNO-06",
+    "version": "1",
+    "statement": "The checked terms take effect on 2026-09-03. Earlier songs may fall under earlier terms.",
+    "source_url": "https://suno.com/terms",
+    "source_revised_at": "2026-08-10",
+    "checked_at": "2026-12-27",
+    "reasons": {
+      "made_before_current_terms": {
+        "status": "needs_review",
+        "message": {
+          "ko": "현재 약관 시행일(2026-09-03) 전에 만들었거나 시행일과 겹치는 곡입니다. 당시 약관을 확인해야 합니다.",
+          "en": "The song may predate the current terms (effective 2026-09-03). The earlier terms need checking."
+        },
+        "next_actions": [
+          "check_earlier_terms"
+        ]
+      }
+    }
+  }
+]
