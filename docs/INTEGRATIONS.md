@@ -14,7 +14,7 @@
 | Sprite 안 `/health` | 성공 | `200 {"status":"ok"}` |
 | URL 비공개 | 성공 | 로그인 없이 요청하면 401 |
 | 없는 연결 ID 호출 | 오류 형식 확인 | `404 {"error":"no claude connection configured for this organization"}` |
-| OpenAI 커넥터 | 성공 | `/v1/responses` 200, 이름 접두사 `reelproof`만 허용 |
+| OpenAI 커넥터 | 성공 | `/v1/responses` 200, 처음에는 이름 접두사 `reelproof`만 허용. 12/28부터 라벨 `hackmas`로 허용(같은 조직의 다른 출품작과 함께 사용) |
 | OpenAI의 막힌 경로 | 오류 형식 확인 | `/v1/files` → `403 {"error":"endpoint is not supported by the OpenAI connector"}` |
 | Deepgram 커넥터 | 성공 | `/v1/listen`, `/v1/speak` 200 |
 | Deepgram의 막힌 경로 | 오류 형식 확인 | `/v1/projects` → `403 {"error":"endpoint is not supported by the Deepgram connector"}` |

@@ -115,7 +115,7 @@ async function act(label, work, after) {
   busy = null;
   render();
   if (error) document.getElementById("problem")?.focus();
-  else if (access && before === null) scrollTo(0, 0); // Just registered: show the address to save first.
+  else if (!access || before === null) scrollTo(0, 0); // Just registered: show the address to save first. Just deleted: start over.
   else if (access && step !== before) showStep();
 }
 
@@ -451,7 +451,11 @@ function confirmForm(item) {
   if (!zones.some(([key]) => key === draft.zone)) zones.push([draft.zone, `UTC${draft.zone}`]);
   const send = (event) => {
     event.preventDefault();
-    act(t().working, () => call("POST", `/evidence/${item.id}/confirm`, { values: fromDraft(draft) }), () => { drafts.delete(item.id); say(t().states.confirmed); });
+    act(t().working, () => call("POST", `/evidence/${item.id}/confirm`, { values: fromDraft(draft) }), () => { drafts.delete(item.id); say(t().states.confirmed); }).then(() => {
+      // The card gets much shorter, which would leave the person further down than the next file to add.
+      const card = error ? null : document.getElementById(`file-${item.id}`);
+      if (card?.getBoundingClientRect().top < 0) card.scrollIntoView({ block: "center" });
+    });
   };
   return h("form", { onsubmit: send },
     isLabel
@@ -479,7 +483,7 @@ function facts(item) {
 
 function fileCard(item) {
   const editing = item.state !== "confirmed" || drafts.has(item.id);
-  return h("div", { class: `card ${item.state === "confirmed" ? "" : "waiting-card"}` },
+  return h("div", { id: `file-${item.id}`, class: `card ${item.state === "confirmed" ? "" : "waiting-card"}` },
     h("div", { class: "split" },
       h("strong", {}, t().states[item.state]),
       h("div", { class: "row" },
