@@ -218,7 +218,7 @@ const ko = {
   errors: {
     too_many_captions: "이 프로젝트에서 자막을 만들 수 있는 횟수를 다 썼어요.",
     no_captions: "이 영상에 맞는 완성된 자막이 없어요.",
-    visitor_limit: "하루에 3개까지 등록할 수 있어요. 한국 시간 오전 9시가 지나면 다시 등록할 수 있습니다.",
+    visitor_limit: "하루에 2개까지 등록할 수 있어요. 한국 시간 오전 9시가 지나면 다시 등록할 수 있습니다.",
     daily_limit: "오늘 받을 수 있는 프로젝트가 다 찼어요. 한국 시간 오전 9시가 지나면 다시 열립니다.",
     storage_full: "지금은 새 파일을 저장할 공간이 없어요. 나중에 다시 시도하세요.",
     too_many_uploads: "이 프로젝트에서 올릴 수 있는 파일 수를 모두 썼어요. 새 프로젝트를 등록하세요.",
@@ -458,7 +458,7 @@ const en = {
   errors: {
     too_many_captions: "This project has used all its caption attempts.",
     no_captions: "There are no finished captions for this video.",
-    visitor_limit: "You can register 3 a day. You can register again after 00:00 UTC.",
+    visitor_limit: "You can register 2 a day. You can register again after 00:00 UTC.",
     daily_limit: "Today's places are all taken. They open again after 00:00 UTC.",
     storage_full: "There is no room for new files right now. Try again later.",
     too_many_uploads: "This project has used all its uploads. Register a new project.",

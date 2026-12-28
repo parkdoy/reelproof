@@ -120,7 +120,7 @@ const llms = (publicUrl: string) => `# ReelProof
 ## Limits
 
 - Rules cover Suno, ElevenLabs (terms outside the EEA, UK and Switzerland), Runway, and AI disclosure on YouTube and TikTok. SAMPLE Music is a made-up tool for demonstrations.
-- One visitor can start 3 projects a day, and everyone together 50. Limits start again at 00:00 UTC. A 429 answer has Retry-After.
+- One visitor can start 2 projects a day, and everyone together 25. Limits start again at 00:00 UTC. A 429 answer has Retry-After.
 - Files and results are deleted after 7 days, or at once with DELETE ${publicUrl}/v1/projects/{id}.
 - Evidence files are sent to OpenAI to read their values.
 - Captions are optional and machine-made. The video must be spoken in Korean, English or Japanese. Its sound is sent to Deepgram and the text to OpenAI. Nobody has checked them for accuracy, so say so when you pass them on.

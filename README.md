@@ -68,7 +68,7 @@ node scripts/verify-package.mjs package.zip public-key.pem
 - 규칙은 Suno, ElevenLabs(EEA·영국·스위스 밖), Runway, YouTube와 TikTok의 AI 표시만 다룹니다. [규칙과 출처](docs/RULES.md)
 - TikTok 페이지는 자동으로 읽을 수 없어 약관 변경을 사람이 확인해야 합니다.
 - 서명은 발급 뒤 파일이 바뀌지 않았다는 것만 보여줍니다.
-- 모든 자료는 7일 뒤 삭제됩니다. 한 접속 주소에서 하루 3개, 전체 하루 50개까지 등록할 수 있습니다.
+- 모든 자료는 7일 뒤 삭제됩니다. 한 접속 주소에서 하루 2개, 전체 하루 25개까지 등록할 수 있습니다.
 - 가상 자료로만 시험했습니다. 실제 영수증을 얼마나 정확히 읽는지는 아직 모릅니다.
 - 자막은 한국어, 영어, 일본어로 말하는 영상에서만 됩니다. 기계가 받아쓰고 번역하며, 정확한지는 확인하지 않습니다. 합성 음성으로만 시험했습니다.
 
@@ -138,6 +138,6 @@ node scripts/verify-package.mjs package.zip public-key.pem
 - Rules cover only Suno, ElevenLabs (outside the EEA, UK and Switzerland), Runway, and AI disclosure on YouTube and TikTok. [Rules and sources](docs/RULES.md) (Korean)
 - TikTok's page cannot be read automatically, so a person has to check it for changes.
 - The signature only shows that the files have not changed since the package was issued.
-- Everything is deleted after 7 days. One network address can start 3 projects a day, and everyone together 50.
+- Everything is deleted after 7 days. One network address can start 2 projects a day, and everyone together 25.
 - It has been tested only with made-up files. How well it reads real receipts is not known yet.
 - Captions work only for videos spoken in Korean, English or Japanese. A machine transcribes and translates them, and nobody checks them. They have been tested only with synthetic voices.

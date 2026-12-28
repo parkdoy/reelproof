@@ -151,8 +151,6 @@ describe("captions for a project", () => {
     // Each video is 12 seconds, so the third does not fit in 30.
     expect((await made(client)).error).toBe("speech_daily_limit");
     expect(heard).toBe(2);
-    await made(client);
-    await made(client);
     expect((await client.call("POST", "/captions")).json().error.code).toBe("too_many_captions");
   });
 

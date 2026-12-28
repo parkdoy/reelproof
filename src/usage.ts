@@ -18,7 +18,7 @@ export interface UsageLimits {
   freeBytes: number;
 }
 
-export const DEFAULT_LIMITS: UsageLimits = { projectsPerVisitor: 3, projectsPerDay: 50, modelTokensPerDay: 3_000_000, speechSecondsPerDay: 3600, freeBytes: 5 * 1024 ** 3 };
+export const DEFAULT_LIMITS: UsageLimits = { projectsPerVisitor: 2, projectsPerDay: 25, modelTokensPerDay: 1_500_000, speechSecondsPerDay: 1800, freeBytes: 5 * 1024 ** 3 };
 
 /** Counted when a reply does not say how many tokens it used. */
 const UNKNOWN_TOKENS = 10_000;

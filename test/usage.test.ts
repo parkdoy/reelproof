@@ -33,9 +33,9 @@ const numbers = () => {
 };
 
 describe("daily projects", () => {
-  test("three per visitor, then again the next day", async () => {
+  test("two per visitor, then again the next day", async () => {
     run();
-    for (let i = 0; i < 3; i++) expect((await create("192.0.2.1")).statusCode).toBe(201);
+    for (let i = 0; i < 2; i++) expect((await create("192.0.2.1")).statusCode).toBe(201);
     const refused = await create("192.0.2.1");
     expect([refused.statusCode, refused.json().error.code, refused.headers["retry-after"]]).toEqual([429, "visitor_limit", String(12 * 60 * 60)]);
     expect((await create("192.0.2.2")).statusCode).toBe(201);
@@ -57,7 +57,7 @@ describe("daily projects", () => {
 
   test("the limit also holds for MCP", async () => {
     run();
-    for (let i = 0; i < 3; i++) await create("192.0.2.1");
+    for (let i = 0; i < 2; i++) await create("192.0.2.1");
     const reply = await app.inject({
       method: "POST", url: "/mcp",
       headers: { "x-sprite-id": "s", "x-test-ip": "192.0.2.1", "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-06-18" },
@@ -68,7 +68,7 @@ describe("daily projects", () => {
 
   test("no address, or no header set, means one shared allowance and never no limit", async () => {
     run();
-    for (let i = 0; i < 3; i++) expect((await create(null)).statusCode).toBe(201);
+    for (let i = 0; i < 2; i++) expect((await create(null)).statusCode).toBe(201);
     expect((await create(null)).statusCode).toBe(429);
     expect(visitorOf({ "x-sprite-id": "s", "x-forwarded-for": "192.0.2.1" }, undefined)).toEqual({ address: "unknown" });
     expect(visitorOf({ "x-forwarded-for": "192.0.2.1" }, "x-forwarded-for")).toBeNull();

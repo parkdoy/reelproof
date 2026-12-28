@@ -23,7 +23,7 @@ import { DEFAULT_LIMITS, Usage, type UsageLimits, type Visitor } from "./usage.j
 import { openSigner, type Signer } from "./signing.js";
 
 const LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
-const LIMITS = { assets: 20, evidence: 30, uploads: 60, checks: 50, packages: 20, captions: 5 };
+const LIMITS = { assets: 10, evidence: 15, uploads: 30, checks: 25, packages: 10, captions: 3 };
 // The ZIP is built in memory.
 const PACKAGE_EVIDENCE_LIMIT = 45 * 1024 * 1024;
 
